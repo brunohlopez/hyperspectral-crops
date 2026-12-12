@@ -1,0 +1,299 @@
+[
+ {
+  "id": "true",
+  "kind": "rgb",
+  "name": "True color",
+  "formula": "R 640 · G 550 · B 470 nm",
+  "note": "Red, green and blue as your eye would see them from the plane."
+ },
+ {
+  "id": "cir",
+  "kind": "rgb",
+  "name": "Color infrared",
+  "formula": "R 860 · G 650 · B 550 nm",
+  "note": "Healthy plants reflect near infrared strongly, so vegetation shows red. Water goes almost black."
+ },
+ {
+  "id": "swir",
+  "kind": "rgb",
+  "name": "Shortwave IR",
+  "formula": "R 2200 · G 865 · B 650 nm",
+  "note": "Bare and harvested ground in pinks and tans, irrigated crops in green, water black."
+ },
+ {
+  "id": "agri",
+  "kind": "rgb",
+  "name": "Agriculture",
+  "formula": "R 1610 · G 860 · B 470 nm",
+  "note": "Growing crops in bright green, bare or harvested fields in magenta and brown."
+ },
+ {
+  "id": "ndvi",
+  "kind": "index",
+  "name": "NDVI",
+  "formula": "(R800 − R670) / (R800 + R670)",
+  "note": "Vegetation greenness. Dense healthy canopy sits above 0.6, bare ground near 0.1, water below 0.",
+  "lo": -0.3,
+  "hi": 0.9,
+  "unit": "",
+  "ramp": [
+   [
+    -0.3,
+    "#1b3a5c"
+   ],
+   [
+    0,
+    "#c9b891"
+   ],
+   [
+    0.15,
+    "#e8dba0"
+   ],
+   [
+    0.3,
+    "#b7d168"
+   ],
+   [
+    0.5,
+    "#5dab3a"
+   ],
+   [
+    0.7,
+    "#237a2c"
+   ],
+   [
+    0.9,
+    "#0b4a1e"
+   ]
+  ]
+ },
+ {
+  "id": "ndre",
+  "kind": "index",
+  "name": "NDRE",
+  "formula": "(R790 − R720) / (R790 + R720)",
+  "note": "Red-edge index. Tracks leaf chlorophyll and stays sensitive in dense canopy where NDVI saturates.",
+  "lo": -0.1,
+  "hi": 0.6,
+  "unit": "",
+  "ramp": [
+   [
+    -0.1,
+    "#5b3a1e"
+   ],
+   [
+    0.1,
+    "#d8c38a"
+   ],
+   [
+    0.25,
+    "#b9d36a"
+   ],
+   [
+    0.4,
+    "#4f9e3a"
+   ],
+   [
+    0.6,
+    "#0f5a2a"
+   ]
+  ]
+ },
+ {
+  "id": "rep",
+  "kind": "index",
+  "name": "Red-edge position",
+  "formula": "wavelength of the steepest rise between 680 and 760 nm",
+  "note": "Where the red edge sits. More chlorophyll pushes it to longer wavelengths; thinning or stressed canopy shifts it shorter. It is the peak in the CNN's derivative channel.",
+  "lo": 700,
+  "hi": 735,
+  "unit": " nm",
+  "ramp": [
+   [
+    700,
+    "#6b3a1e"
+   ],
+   [
+    708,
+    "#d8a35a"
+   ],
+   [
+    714,
+    "#efe7d2"
+   ],
+   [
+    720,
+    "#9bcf8a"
+   ],
+   [
+    727,
+    "#2e8b57"
+   ],
+   [
+    735,
+    "#0b4a2e"
+   ]
+  ],
+  "hyper": true,
+  "mask": "plants only (NDVI ≥ 0.3)"
+ },
+ {
+  "id": "water",
+  "kind": "index",
+  "name": "Leaf water",
+  "formula": "(R860 − R1240) / (R860 + R1240)",
+  "note": "Water held in leaves, from a liquid-water absorption at 1,240 nm that Sentinel-2 has no band for. Irrigated canopy is high, drying or harvested fields low.",
+  "lo": -0.25,
+  "hi": 0.2,
+  "unit": "",
+  "ramp": [
+   [
+    -0.25,
+    "#8a3b12"
+   ],
+   [
+    -0.12,
+    "#d99a4e"
+   ],
+   [
+    -0.04,
+    "#f3e9c6"
+   ],
+   [
+    0.03,
+    "#8fd0c4"
+   ],
+   [
+    0.1,
+    "#2a8fa8"
+   ],
+   [
+    0.2,
+    "#0b3d73"
+   ]
+  ],
+  "hyper": true
+ },
+ {
+  "id": "pri",
+  "kind": "index",
+  "name": "PRI",
+  "formula": "(R531 − R570) / (R531 + R570)",
+  "note": "Photochemical reflectance index: a small dip near 531 nm as leaves shed light they cannot use. Lower means more light stress. Needs bands a few nm wide.",
+  "lo": -0.09,
+  "hi": 0.02,
+  "unit": "",
+  "ramp": [
+   [
+    -0.09,
+    "#6e0f5e"
+   ],
+   [
+    -0.07,
+    "#d1495b"
+   ],
+   [
+    -0.055,
+    "#f2a65a"
+   ],
+   [
+    -0.04,
+    "#f6e8b1"
+   ],
+   [
+    -0.025,
+    "#9bcf8a"
+   ],
+   [
+    -0.01,
+    "#2e8b57"
+   ],
+   [
+    0.02,
+    "#0b4a2e"
+   ]
+  ],
+  "hyper": true,
+  "mask": "plants only (NDVI ≥ 0.3)"
+ },
+ {
+  "id": "residue",
+  "kind": "index",
+  "name": "Crop residue",
+  "formula": "CAI = 100 · (½(R2030 + R2210) − R2100)",
+  "note": "Cellulose absorption index. Dry straw and stalks absorb at 2,100 nm, so stubble lights up orange while plain soil stays near 0 and clay-rich soil reads slightly negative. Sentinel-2's 175 nm wide band 12 averages it away. Shown on bare ground only.",
+  "lo": -3,
+  "hi": 5,
+  "unit": "",
+  "ramp": [
+   [
+    -3,
+    "#3d4f6b"
+   ],
+   [
+    -1,
+    "#9aa8b8"
+   ],
+   [
+    0,
+    "#efe7d2"
+   ],
+   [
+    1.2,
+    "#e8c77a"
+   ],
+   [
+    2.5,
+    "#c98a3a"
+   ],
+   [
+    5,
+    "#6b3a14"
+   ]
+  ],
+  "hyper": true,
+  "mask": "bare ground only (NDVI ≤ 0.35)"
+ },
+ {
+  "id": "clay",
+  "kind": "index",
+  "name": "Clay minerals",
+  "formula": "depth of the 2,200 nm dip: 1 − R2205 / line from R2120 to R2250",
+  "note": "Clays in bare soil absorb near 2,200 nm; a deeper dip means more clay. Only meaningful on bare ground, so plants stay grey.",
+  "lo": 0,
+  "hi": 0.07,
+  "unit": "",
+  "ramp": [
+   [
+    0,
+    "#14202b"
+   ],
+   [
+    0.018,
+    "#3d3a6b"
+   ],
+   [
+    0.035,
+    "#7a3f8f"
+   ],
+   [
+    0.052,
+    "#c2539a"
+   ],
+   [
+    0.07,
+    "#f5a3c0"
+   ]
+  ],
+  "hyper": true,
+  "mask": "bare ground only (NDVI ≤ 0.35)"
+ },
+ {
+  "id": "pca",
+  "kind": "rgb",
+  "name": "Spectral shape",
+  "formula": "first three principal components of each pixel's brightness-normalized spectrum as R, G, B",
+  "note": "Pixels with the same colour have the same spectral shape, whatever their brightness. Fitted per flight, so colours don't carry over between flights.",
+  "hyper": true
+ }
+]

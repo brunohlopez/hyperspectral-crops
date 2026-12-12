@@ -1,0 +1,5 @@
+crop,n_fields,precision,recall,f1,f1_2018_cv,n_2018
+flowers_nursery,216,0.625,0.046,0.086,0.935,216
+avocados,106,0.0,0.0,0.0,0.916,79
+citrus,67,0.487,0.284,0.358,0.94,181
+other_truck,9,0.125,0.111,0.118,0.737,96

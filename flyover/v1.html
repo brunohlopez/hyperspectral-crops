@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AVIRIS-NG crop flyover (first version)</title>
+<meta name="claude:search" content="An interactive flyover of 2018 NASA AVIRIS-NG hyperspectral flight lines over California farmland. Pan and zoom the 3 m imagery, switch between true color, the state crop-map label, a 1D-CNN's per-pixel crop prediction, agreement, within-field spectral deviation and NDVI, and play a guided tour that stops at selected fields. Clicking a field shows its spectra against the typical spectrum of its crop. Similar to a satellite flyover or a map story.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a field scientist's instrument, calm and exact
+   IDEA: the spectrometer's flight strip replayed, a ride-along over the swath
+   PICTURE: the 3 m strip itself, full width, with the crop layers painted onto it
+   COLOUR and TYPE: soil-dark ground, sand ink, leaf-green accent, red only for disagreement; Instrument Sans
+   LAYOUT: line picker, minimap, big viewer and controls, then the field card with its spectra */
+:root{color-scheme:dark;--bg:#13110e;--panel:#1d1a16;--rule:#332d25;--ink:#ece3d3;--mute:#a99d89;--leaf:#8fd694;--bad:#e0453a;--sand:#d8c7a6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,14px)}
+h1,h2{font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--rule);border-radius:999px;min-height:40px;padding:6px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+button[aria-pressed=true]{background:var(--leaf);color:#13110e;border-color:var(--leaf)}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{display:grid;gap:14px;max-width:1400px;margin:auto}
+header h1{font-size:clamp(28px,4vw,44px)}
+header p{margin:0;max-width:72ch;color:var(--mute)}
+#lines{display:flex;flex-wrap:wrap;gap:8px}
+#lines button{display:grid;text-align:left;border-radius:12px;padding:8px 14px;line-height:1.25}
+#lines small{font-size:13px;opacity:.85}
+</style>
+<header class="band">
+  <h1>Flying the swath: a 1D-CNN reading crops from AVIRIS-NG spectra</h1>
+  <p><span id="nlines">Several</span> 2018 flight lines at 3 m. Every pixel 10 m inside a mapped field is classified by the model fold that never saw that field. Compare it with the state crop map (Land IQ / DWR i15), and see where pixels disagree.</p>
+  <div id="lines" role="group" aria-label="Flight line"><span class="mute">Loading flight lines…</span></div>
+</header>
+
+<style>
+#viewer{max-width:1400px;margin:auto;padding:0 max(4vw,14px)}
+#mini{width:100%;height:64px;display:block;border-radius:6px;cursor:pointer;background:#0d0c0a}
+#stage{position:relative;height:min(62vh,640px);min-height:320px;margin-top:8px;border-radius:8px;overflow:hidden;background:#0d0c0a;touch-action:none;cursor:grab}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#tip{position:absolute;pointer-events:none;background:rgba(19,17,14,.92);border:1px solid var(--rule);border-radius:8px;padding:6px 10px;font-size:13px;display:none;max-width:260px}
+#status{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);background:rgba(19,17,14,.75);padding:3px 8px;border-radius:6px}
+#legend{position:absolute;right:10px;top:10px;background:rgba(19,17,14,.88);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:13px;max-width:min(300px,45%);max-height:calc(100% - 20px);overflow:auto}
+#legend .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#legend .row{white-space:nowrap}
+.bar{height:10px;border-radius:3px;margin:4px 0 2px;min-width:160px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.ctl .grow{flex:1}
+.ctl label{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center}
+input[type=range]{accent-color:var(--leaf);width:120px}
+#play{background:var(--sand);color:#13110e;border-color:var(--sand);font-weight:600}
+</style>
+<section id="viewer" aria-label="Flight line viewer">
+  <canvas id="mini" aria-label="Whole flight line, click to jump"></canvas>
+  <div id="stage"><canvas id="cv"></canvas><div id="legend"></div><div id="tip"></div><div id="status">Drag to pan, scroll or pinch to zoom, click a field</div></div>
+  <div class="ctl" role="group" aria-label="Layer">
+    <button data-layer="rgb">True color</button><button data-layer="label">i15 label</button><button data-layer="pred">CNN prediction</button><button data-layer="agree">Agreement</button><button data-layer="deviation">Deviation</button><button data-layer="ndvi">NDVI</button>
+    <label>Opacity <input id="op" type="range" min="0" max="100" value="85"></label>
+    <label><input id="outl" type="checkbox" checked> Field outlines</label>
+  </div>
+  <div class="ctl">
+    <button id="play">▶ Play tour</button><button id="prev" aria-label="Previous stop">‹ Stop</button><button id="next" aria-label="Next stop">Stop ›</button>
+    <label><input id="auto" type="checkbox" checked> Switch layers at stops</label>
+    <span class="grow"></span><button id="fit">Whole line</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
+  </div>
+</section>
+
+<style>
+#card{max-width:1400px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(16px,3vw,40px);align-items:start}
+#card h2{font-size:clamp(22px,2.6vw,30px)}
+#ftext{margin:10px 0;max-width:60ch}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0;font-size:15px}
+dt{color:var(--mute)}dd{margin:0;font-variant-numeric:tabular-nums}
+#stops{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+#stops button{font-size:14px;min-height:36px}
+.fig{position:relative;height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#speclg{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}
+#speclg i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:4px;margin-right:5px}
+@media(max-width:820px){#card{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="card" aria-live="polite">
+  <div>
+    <h2 id="ftitle">Pick a field, or play the tour</h2>
+    <p id="ftext" class="mute">Stops are chosen from the data: clean fields, look-alike crops, fields worth checking against the map, and patches inside correctly called fields.</p>
+    <dl id="fstats"></dl>
+    <div id="stops"></div>
+  </div>
+  <div>
+    <div class="fig"><svg id="spec" role="img" aria-label="Spectra of the selected field"></svg></div>
+    <div id="speclg"></div>
+  </div>
+</section>
+
+<style>
+#notes{max-width:1400px;margin:auto;border-top:1px solid var(--rule);font-size:14px;color:var(--mute);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+#notes h3{color:var(--ink);font-size:15px;margin:0 0 4px;font-weight:600}
+#notes p{margin:0}
+</style>
+<section class="band" id="notes">
+  <div><h3>What the layers are</h3><p>Label: the i15 crop of each pixel. Prediction: the CNN's crop. Agreement: light where they match, red where not. Deviation: spectral angle between a pixel and its own field's median spectrum, so bright spots are pixels unlike the rest of their field. NDVI: green biomass.</p></div>
+  <div><h3>How honest is it</h3><p>Predictions are out-of-fold (field-grouped 5-fold cross-validation): no field is classified by a model trained on it. On these lines the field vote calls <span id="accr">most</span> fields right; single pixels are noisier: near field edges, gaps and bare soil, look-alike crops, and patches inside fields.</p></div>
+  <div><h3>Caveats</h3><p>The image is in the flight-line grid, turned so the strip runs left to right: north is not up. A disagreement can be a model mistake, a mixed pixel, or a field that changed or was mapped differently; the reasons shown are rule-based hints, not a diagnosis.</p></div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const pct=v=>v==null?'–':Math.round(v*100)+'%';
+const cv=$('#cv'),ctx=cv.getContext('2d'),mini=$('#mini'),mctx=mini.getContext('2d'),stage=$('#stage');
+const hit=document.createElement('canvas').getContext('2d');
+const LAYERS=['label','pred','agree','deviation','ndvi'];
+const KIND_LAYER={clean:'pred','look-alike':'pred','label-check':'agree',patch:'deviation'};
+const KIND_NAME={clean:'Clean field','look-alike':'Look-alike crops','label-check':'Worth a look',patch:'Patch inside a field'};
+let LINES=[],CROPS={},LIB=null,L=null,layer='pred',opacity=.85,outlines=true,cam={x:0,y:0,s:1},sel=null,hov=null,tour=null,stopIdx=-1;
+const cache={};
+const name=c=>(CROPS[c]&&CROPS[c].name)||String(c||'').replace(/_/g,' ');
+const color=c=>(CROPS[c]&&CROPS[c].color)||'#bdbdbd';
+
+function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src})}
+async function loadLine(id){
+  if(cache[id])return cache[id];
+  const meta=LINES.find(l=>l.line_id===id),base=`data/${id}/`;let n=0;const tot=8;
+  const st=$('#status');const tick=()=>{st.textContent=`Loading ${meta.date}: ${++n}/${tot} files`};
+  const [fields,stops,rgb,...imgs]=await Promise.all([
+    fetch(base+'fields.json').then(r=>r.json()).then(v=>(tick(),v)),
+    fetch(base+'stops.json').then(r=>r.json()).then(v=>(tick(),v)),
+    loadImg(base+'rgb.jpg').then(v=>(tick(),v)),
+    ...LAYERS.map(k=>loadImg(base+k+'.webp').then(v=>(tick(),v)))]);
+  const img={};LAYERS.forEach((k,i)=>img[k]=imgs[i]);
+  const all=new Path2D();
+  for(const f of fields){const p=new Path2D();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for(const r of f.rings){r.forEach(([x,y],j)=>{j?p.lineTo(x,y):p.moveTo(x,y);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)});p.closePath()}
+    f.path=p;f.bb=[x0,y0,x1,y1];all.addPath(p)}
+  st.textContent='Drag to pan, scroll or pinch to zoom, click a field';
+  return cache[id]={meta,fields,stops,rgb,img,all,byId:new Map(fields.map(f=>[f.fidx,f]))};
+}
+
+function size(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;if(c.width!==Math.round(r.width*d)||c.height!==Math.round(r.height*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}return [r.width,r.height,d]}
+function fitS(){const [W,H]=size(cv);return H/L.meta.height}
+function clamp(){const [W,H]=size(cv),m=L.meta;cam.s=Math.max(Math.min(cam.s,14),Math.min(W/m.width,H/m.height)*.95);
+  const hw=W/2/cam.s,hh=H/2/cam.s;cam.x=m.width<2*hw?m.width/2:Math.min(Math.max(cam.x,hw),m.width-hw);cam.y=m.height<2*hh?m.height/2:Math.min(Math.max(cam.y,hh),m.height-hh)}
+function toImg(px,py){const [W,H]=size(cv);return [(px-W/2)/cam.s+cam.x,(py-H/2)/cam.s+cam.y]}
+
+function draw(){
+  if(!L)return;const [W,H,d]=size(cv);clamp();
+  ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#0d0c0a';ctx.fillRect(0,0,W,H);
+  const s=cam.s,ox=W/2-cam.x*s,oy=H/2-cam.y*s;
+  ctx.setTransform(d*s,0,0,d*s,d*ox,d*oy);ctx.imageSmoothingEnabled=s<1.5;
+  ctx.drawImage(L.rgb,0,0);
+  if(layer!=='rgb'){ctx.globalAlpha=opacity;ctx.drawImage(L.img[layer],0,0);ctx.globalAlpha=1}
+  if(outlines&&s>.45){ctx.lineWidth=1/s;ctx.strokeStyle='rgba(236,227,211,.33)';ctx.stroke(L.all)}
+  if(hov&&hov!==sel){ctx.lineWidth=1.6/s;ctx.strokeStyle='#ece3d3';ctx.stroke(hov.path)}
+  if(sel){ctx.lineWidth=2.6/s;ctx.strokeStyle='#8fd694';ctx.stroke(sel.path)}
+  drawMini();
+}
+function drawMini(){
+  const [W,H,d]=size(mini),m=L.meta,k=Math.min(W/m.width,H/m.height),ox=(W-m.width*k)/2,oy=(H-m.height*k)/2;
+  mctx.setTransform(d,0,0,d,0,0);mctx.clearRect(0,0,W,H);mctx.imageSmoothingEnabled=true;
+  mctx.drawImage(L.rgb,ox,oy,m.width*k,m.height*k);
+  if(layer!=='rgb'){mctx.globalAlpha=opacity*.9;mctx.drawImage(L.img[layer],ox,oy,m.width*k,m.height*k);mctx.globalAlpha=1}
+  for(const st of L.stops){mctx.fillStyle='#d8c7a6';mctx.beginPath();mctx.arc(ox+st.x*k,oy+st.y*k,3,0,7);mctx.fill()}
+  const [cw,ch]=size(cv);mctx.strokeStyle='#8fd694';mctx.lineWidth=2;
+  mctx.strokeRect(ox+(cam.x-cw/2/cam.s)*k,oy+(cam.y-ch/2/cam.s)*k,cw/cam.s*k,ch/cam.s*k);
+  mini._map={k,ox,oy};
+}
+
+function legend(){
+  const el=$('#legend'),m=L.meta;let h='';
+  if(layer==='rgb')h='True color (640 / 550 / 470 nm)';
+  else if(layer==='label'||layer==='pred'){
+    const crops=layer==='label'?m.crops:[...new Set(L.fields.map(f=>f.vote).concat(m.crops))].sort();
+    h=`<b>${layer==='label'?'i15 crop':'CNN crop'}</b>`+crops.map(c=>`<div class="row"><span class="sw" style="background:${esc(color(c))}"></span>${esc(name(c))}</div>`).join('');
+  }else if(layer==='agree')h=`<div class="row"><span class="sw" style="background:#d7dde2"></span>CNN agrees with i15</div><div class="row"><span class="sw" style="background:#d62728"></span>CNN disagrees</div><div class="mute" style="margin-top:4px">Pixels: ${pct(m.pixels_agree)} agree<br>Fields: ${pct(m.fields_correct)} voted right</div>`;
+  else if(layer==='deviation')h=`<b>Deviation from own field</b><div class="bar" style="background:linear-gradient(90deg,#000004,#3b0f70,#8c2981,#de4968,#fe9f6d,#fcfdbf)"></div><div class="row mute">0° … ${esc(m.deviation_max_deg)}°</div><div class="mute">spectral angle</div>`;
+  else h=`<b>NDVI</b><div class="bar" style="background:linear-gradient(90deg,#ffffe5,#d9f0a3,#78c679,#238443,#004529)"></div><div class="row mute">0.1 &nbsp;…&nbsp; 0.9</div>`;
+  el.innerHTML=h;
+}
+function setLayer(k,keep){layer=k;document.querySelectorAll('[data-layer]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.layer===k));legend();draw();if(!keep)userLayer=k}
+let userLayer='pred';
+
+function fieldAt(ix,iy){for(const f of L.fields){const b=f.bb;if(ix<b[0]||ix>b[2]||iy<b[1]||iy>b[3])continue;if(hit.isPointInPath(f.path,ix,iy))return f}return null}
+
+function showField(f,stop){
+  sel=f;draw();
+  if(!f){$('#ftitle').textContent='Pick a field, or play the tour';$('#fstats').innerHTML='';spec(null);return}
+  const ok=f.vote===f.model_class;
+  $('#ftitle').textContent=(stop?KIND_NAME[stop.kind]+': ':'')+name(f.model_class)+(ok?'':` → called ${name(f.vote)}`);
+  $('#ftext').textContent=stop?stop.text:(ok?'The field vote matches the i15 crop.':'The field vote differs from the i15 crop.');
+  const rows=[['i15 crop',name(f.model_class)],['CNN field vote',`${name(f.vote)} (${pct(f.vote_share)})`],
+    ['Pixels classified',(f.n_px??0).toLocaleString()],['Pixels agreeing',pct(f.frac_agree)],
+    ['Clumping of disagreement',f.clustering==null?'–':f.clustering.toFixed(2)+' (0 noise, 1 solid blocks)'],
+    ['Main confusion',f.main_confusion?name(f.main_confusion):'–'],['Likely reason',f.top_reason||'–'],
+    ['NDVI (median)',f.ndvi_med==null?'–':f.ndvi_med.toFixed(2)],['Field ID',f.field_uid]];
+  $('#fstats').innerHTML=rows.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
+  spec(f);
+}
+
+function spec(f){
+  const s=$('#spec'),lg=$('#speclg');const W=s.clientWidth,H=s.clientHeight;
+  if(!f||!LIB){s.innerHTML=`<text x="${W/2}" y="${H/2}" fill="#a99d89" text-anchor="middle" font-size="14">Spectra appear here for the selected field</text>`;lg.innerHTML='';return}
+  const wl=LIB.wavelengths,m={l:48,r:12,t:12,b:44},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const series=[];
+  if(f.agree_spec)series.push({q:f.agree_spec,c:'#8fd694',lab:'pixels that agree',band:1});
+  if(f.dis_spec)series.push({q:f.dis_spec,c:'#e0453a',lab:'pixels that disagree',band:1});
+  const lb=LIB.crops[f.model_class];if(lb)series.push({q:[null,lb.median,null],c:'#ece3d3',lab:`typical ${name(f.model_class)}`,dash:'6 4'});
+  if(f.vote!==f.model_class&&LIB.crops[f.vote])series.push({q:[null,LIB.crops[f.vote].median,null],c:'#f2a24c',lab:`typical ${name(f.vote)}`,dash:'2 3'});
+  let ymax=0;for(const sr of series)for(const arr of sr.q)if(arr)for(const v of arr)if(v!=null&&v>ymax)ymax=v;ymax=Math.max(.1,ymax*1.08);
+  const X=w=>m.l+(w-400)/(2450-400)*iw,Y=v=>m.t+ih-(v/ymax)*ih;
+  const path=arr=>{let d='',pen=false;arr.forEach((v,i)=>{const gap=i&&wl[i]-wl[i-1]>15;if(v==null||gap)pen=false;if(v==null)return;d+=(pen?'L':'M')+X(wl[i]).toFixed(1)+' '+Y(v).toFixed(1);pen=true});return d};
+  const band=(lo,hi)=>{let segs=[],cur=[];wl.forEach((w,i)=>{if((i&&wl[i]-wl[i-1]>15)||lo[i]==null){if(cur.length)segs.push(cur);cur=[]}if(lo[i]!=null)cur.push(i)});if(cur.length)segs.push(cur);
+    return segs.map(sg=>'M'+sg.map(i=>X(wl[i]).toFixed(1)+' '+Y(hi[i]).toFixed(1)).join('L')+'L'+sg.slice().reverse().map(i=>X(wl[i]).toFixed(1)+' '+Y(lo[i]).toFixed(1)).join('L')+'Z').join('')};
+  let g='';const yt=ymax>.4?[0,.2,.4,.6]:[0,.1,.2,.3];
+  for(const v of yt.filter(v=>v<=ymax))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#332d25"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="#a99d89">${v.toFixed(1)}</text>`;
+  for(const w of W<520?[500,1000,1500,2000]:[500,750,1000,1250,1500,1750,2000,2250])g+=`<text x="${X(w)}" y="${H-24}" text-anchor="middle" font-size="12" fill="#a99d89">${w}</text>`;
+  g+=`<text x="${W-m.r}" y="${H-4}" text-anchor="end" font-size="12" fill="#a99d89">wavelength (nm)</text><text transform="translate(12 ${m.t+ih/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#a99d89">reflectance</text>`;
+  for(const sr of series)if(sr.band&&sr.q[0])g+=`<path d="${band(sr.q[0],sr.q[2])}" fill="${sr.c}" fill-opacity=".16"/>`;
+  for(const sr of series)g+=`<path d="${path(sr.q[1])}" fill="none" stroke="${sr.c}" stroke-width="2" ${sr.dash?`stroke-dasharray="${sr.dash}"`:''}/>`;
+  s.innerHTML=g;
+  lg.innerHTML=series.map(sr=>`<span><i style="border-color:${sr.c};${sr.dash?'border-top-style:dashed':''}"></i>${esc(sr.lab)}${sr.band?' (median, 25–75% shaded)':''}</span>`).join('');
+}
+
+function stopsUI(){
+  $('#stops').innerHTML=L.stops.map((s,i)=>`<button data-stop="${i}">${i+1}. ${esc(KIND_NAME[s.kind]||s.kind)}: ${esc(name((L.byId.get(s.fidx)||{}).model_class))}</button>`).join('');
+}
+function goStop(i,animate=true){
+  if(!L.stops.length)return;stopIdx=(i+L.stops.length)%L.stops.length;const st=L.stops[stopIdx],f=L.byId.get(st.fidx);
+  const to=frameField(f);if(animate)fly(to,1400,()=>arrive(st,f));else{Object.assign(cam,to);arrive(st,f)}
+}
+function arrive(st,f){if($('#auto').checked)setLayer(KIND_LAYER[st.kind]||userLayer,true);showField(f,st)}
+function frameField(f){const [W,H]=size(cv),b=f.bb,bw=b[2]-b[0],bh=b[3]-b[1];return{x:(b[0]+b[2])/2,y:(b[1]+b[3])/2,s:Math.min(10,Math.max(fitS(),Math.min(W/(bw*1.7),H/(bh*1.7))))}}
+
+let anim=null;
+function fly(to,ms,done){const from={...cam},t0=performance.now();anim={step(now){let t=Math.min(1,(now-t0)/ms);const e=t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+  cam.x=from.x+(to.x-from.x)*e;cam.y=from.y+(to.y-from.y)*e;cam.s=Math.exp(Math.log(from.s)+(Math.log(to.s)-Math.log(from.s))*e);if(t>=1){anim=null;done&&done()}}}}
+
+// Tour: cruise along the strip, dive into each stop, hold, rise, continue to the end
+function playTour(){
+  if(tour){stopTour();return}
+  const [W]=size(cv),sc=fitS()*1.25;tour={i:0,phase:'start',sc,v:240};$('#play').textContent='❚❚ Pause tour';$('#play').setAttribute('aria-pressed','true');
+  fly({x:W/2/sc,y:L.meta.height/2,s:sc},1000,()=>{if(tour)tour.phase='cruise'});
+}
+function stopTour(){tour=null;anim=null;$('#play').textContent='▶ Play tour';$('#play').setAttribute('aria-pressed','false')}
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(anim)anim.step(now);
+  else if(tour&&tour.phase==='cruise'&&L){
+    const st=L.stops[tour.i],[W]=size(cv),target=st?st.x:L.meta.width-W/2/tour.sc;
+    cam.x+=tour.v*dt;cam.y+=(L.meta.height/2-cam.y)*Math.min(1,dt*3);cam.s+=(tour.sc-cam.s)*Math.min(1,dt*3);
+    if(cam.x>=target){
+      if(!st){stopTour();setLayer(userLayer)}
+      else{tour.phase='dive';const f=L.byId.get(st.fidx);stopIdx=tour.i;
+        fly(frameField(f),1600,()=>{if(!tour)return;arrive(st,f);tour.phase='hold';
+          setTimeout(()=>{if(!tour)return;tour.phase='rise';if($('#auto').checked)setLayer(userLayer,true);
+            fly({x:cam.x,y:L.meta.height/2,s:tour.sc},1300,()=>{if(tour){tour.i++;tour.phase='cruise'}})},7000)})}
+    }
+  }
+  if(anim||tour)draw();
+  requestAnimationFrame(frame);
+}
+
+// pointer: pan, pinch, wheel, hover, click
+const pts=new Map();let downAt=null,pinch0=null;
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY]);downAt=[e.offsetX,e.offsetY,performance.now()];if(tour)stopTour();anim=null;
+  if(pts.size===2){const [a,b]=[...pts.values()];pinch0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:cam.s}}});
+stage.addEventListener('pointermove',e=>{
+  if(!L)return;const prev=pts.get(e.pointerId);
+  if(prev){pts.set(e.pointerId,[e.offsetX,e.offsetY]);stage.style.cursor='grabbing';
+    if(pts.size===2&&pinch0){const [a,b]=[...pts.values()];cam.s=pinch0.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch0.d}
+    else{cam.x-=(e.offsetX-prev[0])/cam.s;cam.y-=(e.offsetY-prev[1])/cam.s}draw();return}
+  const [ix,iy]=toImg(e.offsetX,e.offsetY),f=fieldAt(ix,iy);if(f!==hov){hov=f;draw()}
+  const tip=$('#tip');if(f){tip.style.display='block';tip.style.left=Math.min(e.offsetX+14,stage.clientWidth-270)+'px';tip.style.top=(e.offsetY+14)+'px';
+    tip.innerHTML=`<b>${esc(name(f.model_class))}</b> (i15)<br>CNN: ${esc(name(f.vote))} · ${pct(f.frac_agree)} of pixels agree`}else tip.style.display='none'});
+const up=e=>{pts.delete(e.pointerId);pinch0=null;stage.style.cursor='grab';
+  if(downAt&&Math.hypot(e.offsetX-downAt[0],e.offsetY-downAt[1])<5&&performance.now()-downAt[2]<400){const [ix,iy]=toImg(e.offsetX,e.offsetY);showField(fieldAt(ix,iy))}downAt=null};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('pointerleave',()=>{hov=null;$('#tip').style.display='none';draw()});
+stage.addEventListener('wheel',e=>{if(!L)return;e.preventDefault();if(tour)stopTour();anim=null;const [ix,iy]=toImg(e.offsetX,e.offsetY);
+  cam.s*=Math.exp(-e.deltaY*.0015);clamp();const [W,H]=size(cv);cam.x=ix-(e.offsetX-W/2)/cam.s;cam.y=iy-(e.offsetY-H/2)/cam.s;draw()},{passive:false});
+const miniGo=e=>{if(!L||!mini._map)return;const {k,ox,oy}=mini._map;if(tour)stopTour();cam.x=(e.offsetX-ox)/k;cam.y=(e.offsetY-oy)/k;draw()};
+mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);miniGo(e)});mini.addEventListener('pointermove',e=>{if(e.buttons)miniGo(e)});
+
+document.querySelectorAll('[data-layer]').forEach(b=>b.addEventListener('click',()=>setLayer(b.dataset.layer)));
+$('#op').addEventListener('input',e=>{opacity=e.target.value/100;draw()});
+$('#outl').addEventListener('change',e=>{outlines=e.target.checked;draw()});
+$('#play').addEventListener('click',playTour);
+$('#next').addEventListener('click',()=>{stopTour();goStop(stopIdx+1)});$('#prev').addEventListener('click',()=>{stopTour();goStop(stopIdx-1)});
+$('#stops').addEventListener('click',e=>{const b=e.target.closest('[data-stop]');if(b){stopTour();goStop(+b.dataset.stop)}});
+$('#fit').addEventListener('click',()=>{stopTour();const [W,H]=size(cv);fly({x:L.meta.width/2,y:L.meta.height/2,s:Math.min(W/L.meta.width,H/L.meta.height)},900)});
+$('#zin').addEventListener('click',()=>{cam.s*=1.5;draw()});$('#zout').addEventListener('click',()=>{cam.s/=1.5;draw()});
+addEventListener('keydown',e=>{if(!L||e.target.closest('input'))return;const k=e.key;
+  if(k==='ArrowRight'||k==='ArrowLeft'){cam.x+=(k==='ArrowRight'?1:-1)*120/cam.s;draw()}else if(k==='+'||k==='='){cam.s*=1.3;draw()}else if(k==='-'){cam.s/=1.3;draw()}
+  else if(k===' '&&e.target===document.body){e.preventDefault();playTour()}});
+new ResizeObserver(()=>{draw();if(sel)spec(sel)}).observe(stage);
+
+async function pick(id){
+  stopTour();sel=null;hov=null;stopIdx=-1;
+  document.querySelectorAll('#lines button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.line===id));
+  L=await loadLine(id);try{location.hash=id}catch(_){}
+  cam={x:size(cv)[0]/2/fitS(),y:L.meta.height/2,s:fitS()};stopsUI();setLayer(layer,true);showField(null);
+}
+
+(async()=>{
+  try{
+    [LINES,CROPS,LIB]=await Promise.all(['lines','crops','library'].map(n=>fetch(`data/${n}.json`).then(r=>r.json())));
+    $('#lines').innerHTML=LINES.map(l=>`<button data-line="${esc(l.line_id)}"><span>${esc(new Date(l.date+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}))}</span><small>${esc(l.n_fields)} fields · ${pct(l.fields_correct)} called right</small></button>`).join('');
+    $('#lines').addEventListener('click',e=>{const b=e.target.closest('[data-line]');if(b)pick(b.dataset.line)});
+    const nw=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'];
+    $('#nlines').textContent=nw[LINES.length]||String(LINES.length);
+    const fc=LINES.map(l=>l.fields_correct).filter(v=>v!=null);
+    if(fc.length){const lo=Math.round(Math.min(...fc)*100),hi=Math.round(Math.max(...fc)*100);$('#accr').textContent=lo===hi?`${lo}% of`:`${lo} to ${hi}% of`}
+    const h=location.hash.slice(1);await pick(LINES.some(l=>l.line_id===h)?h:LINES[0].line_id);
+  }catch(err){$('#status').textContent='Could not load the flight data.';console.error(err)}
+  requestAnimationFrame(frame);
+})();
+}
+</script>
+</body></html>

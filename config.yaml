@@ -1,0 +1,85 @@
+# Pipeline settings. Paths are relative to the repo root.
+
+paths:
+  i15_dir: data/raw/i15            # one sub-folder per year: data/raw/i15/2018/*.gdb or *.shp
+  flights_dir: data/raw/aviris     # downloaded reflectance cubes (ENVI .hdr + image)
+  interim_dir: data/interim        # flight footprints, per-line pixel tables
+  processed_dir: data/processed    # final training table
+  figures_dir: figures
+
+# Crop-map years paired with AVIRIS-NG reflectance flown the same year.
+years: [2014, 2016, 2017, 2018, 2019, 2020, 2022]
+
+# NASA CMR collection: AVIRIS-NG L2 surface reflectance, 2014-2022 (ORNL DAAC, doi:10.3334/ORNLDAAC/2110)
+cmr:
+  short_name: AVIRIS-NG_L2_Reflectance_2110
+  bbox: [-124.5, 32.5, -114.1, 42.0]   # California (W, S, E, N)
+
+# i15 shapefile zips (from https://data.ca.gov/dataset/statewide-crop-mapping). Add other years' links here.
+# The site sometimes blocks scripted downloads; if so, download by hand into data/raw/i15/<year>/.
+i15_urls:
+  2014: https://data.cnra.ca.gov/dataset/6c3d65e3-35bb-49e1-a51e-49d5a2cf09a9/resource/3bba74e2-a992-48db-a9ed-19e6fabb8052/download/i15_crop_mapping_2014_shp.zip
+  2016: https://data.cnra.ca.gov/dataset/6c3d65e3-35bb-49e1-a51e-49d5a2cf09a9/resource/3b57898b-f013-487a-b472-17f54311edb5/download/i15_crop_mapping_2016_shp.zip
+  2018: https://data.cnra.ca.gov/dataset/6c3d65e3-35bb-49e1-a51e-49d5a2cf09a9/resource/2dde4303-5c83-4980-a1af-4f321abefe95/download/i15_crop_mapping_2018_shp.zip
+  2021: https://data.cnra.ca.gov/dataset/6c3d65e3-35bb-49e1-a51e-49d5a2cf09a9/resource/eebd40ab-35a3-4e62-a625-0275b2849531/download/i15_crop_mapping_2021_shp.zip
+  2022: https://data.cnra.ca.gov/dataset/6c3d65e3-35bb-49e1-a51e-49d5a2cf09a9/resource/b92e0daf-6e2e-4b5c-a112-09474138d1cd/download/i15_crop_mapping_2022_shp.zip
+
+# Flight years with no crop map of their own. Orchards, vineyards and other perennials are labeled
+# only where the two neighboring maps agree (same crop in both); annual crops are skipped.
+label_years:
+  2017: [2016, 2018]
+
+flight_selection:
+  min_labeled_fields: 5      # skip flight lines that cross fewer labeled crop fields than this
+  max_lines_per_year: null   # cap downloads per year (null = no cap); lines are ranked by labeled area
+
+labels:
+  # model_class values (see data/i15_crop_codes.csv) never used as training classes
+  drop_classes: [exclude, unknown_code, non_crop]
+  # Special conditions that make a field unrepresentative (Y young, A abandoned, B burned, F fallow, T tilled)
+  drop_specond: [A, B, F, T, Y]
+  # Annual crops on double/mixed-cropped fields: the flight may show the other crop. Keep single-crop only.
+  annuals_single_crop_only: true
+
+extraction:
+  inner_buffer_m: 10          # shrink fields inward so edge pixels (roads, ditches, mixed pixels) drop out
+  max_pixels_per_field: 2000  # random cap per field (null = every pixel); small fields are taken whole
+  min_pixels_per_field: 5     # fields with fewer clean pixels after buffering are skipped
+  reflectance_range: [0.0, 1.2]   # pixels with any good band outside this are dropped (nodata is -9999)
+  min_mean_reflectance: 0.02      # drops shadow / water / dark pixels
+  read_block_rows: 256            # rows per windowed read (memory vs. speed)
+  random_seed: 42
+
+# Common wavelength grid every flight line is resampled to, so columns line up across years.
+spectral_grid:
+  start_nm: 400
+  stop_nm: 2450
+  step_nm: 5
+  # Water-vapor absorption regions: no usable surface signal, so these columns are removed.
+  bad_ranges_nm: [[1340, 1455], [1790, 1960]]
+
+dataset:
+  min_fields_per_class: 10      # a crop needs at least this many separate fields...
+  min_pixels_per_class: 1000    # ...and this many pixels to be kept as a class
+  max_pixels_per_class: null    # null = keep every extracted pixel; balance with the 'weight' column instead
+  n_folds: 5
+  spatial_block_km: 10          # folds are assigned by 10 km blocks so neighboring fields never span train/test
+
+plots:
+  max_classes_per_comparison: 3
+
+# Flight lines left out of training, evaluation, maps and the flyover, each with the reason.
+# scripts/02b_check_alignment.py flags candidates (field outlines that do not line up with the
+# image); a person decides what goes here.
+exclude_lines:
+  ang20181010t191456: "field outlines do not line up with the image (georeferencing problem in this file)"
+
+# Years kept out of training, the dataset and every map: their flights only test the trained model
+# on a new year (scripts/15_new_year_test.py). line_files() and 03_build_dataset.py skip them.
+holdout_years: [2022]
+
+# The CNN behind the maps, per-pixel analysis, flyover and new-year test: models/cnn_<cv>_<tag>/
+# ("" = the standard model). "robust" leaves out the bands next to water, CO2, CH4 and O2 absorptions
+# and trains on perturbed spectra: 86.0% of unseen 2018 fields (standard 87.7%) and 73.5% of the
+# fields on a 2022 flight from NASA's newer processing (standard 48.4%).
+cnn_tag: robust

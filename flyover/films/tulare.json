@@ -1,0 +1,12 @@
+{
+  "line": "ang20180922t200321",
+  "W": 1080, "H": 1350, "fps": 30,
+  "seconds": 67,
+  "speed": 200,
+  "zoom": 1,
+  "start": 0,
+  "hold": 5.5,
+  "endCard": 2.8,
+  "stops": [2, 3],
+  "cues": [[0, "true"], [4.5, "cir"], [9, "swir"], [13.5, "ndvi"], [18, "rep"], [22, "water"], [30, "label"], [39, "pred"], [47, "residue"], [60, "deviation"]]
+}

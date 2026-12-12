@@ -1,0 +1,11 @@
+model,cv,field_acc,field_macro_f1,group_acc
+"Random forest, raw bands",field,0.7413,0.624,0.854
+"Random forest, raw bands",spatial,0.4222,0.2127,0.6134
+"Random forest, shape features, 80 px/field",field,0.7903,0.6903,0.8902
+"Random forest, shape features, 80 px/field",spatial,0.4858,0.2477,0.6691
+"Random forest, shape features, 300 px/field",field,0.8088,0.7138,0.9014
+"Random forest, shape features, 300 px/field",spatial,0.4963,0.2715,0.6771
+"1D-CNN, shape features, 300 px/field",field,0.8769,0.7697,0.9351
+"1D-CNN, shape features, 300 px/field",spatial,0.6427,0.3902,0.7795
+"1D-CNN, robust: no absorption bands, augmented",field,0.8597,0.7565,0.9211
+"1D-CNN, robust: no absorption bands, augmented",spatial,0.5978,0.346,0.7626

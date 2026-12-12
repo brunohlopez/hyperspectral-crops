@@ -1,0 +1,44 @@
+[
+ {
+  "fidx": 91,
+  "kind": "patch",
+  "text": "Patch: Pasture grass field called right, but 39% of its pixels disagree, and they come in blocks (clumping 0.67; 0 = noise, 1 = solid). Deviation and NDVI show the patch.",
+  "x": 394.7,
+  "y": 614.3
+ },
+ {
+  "fidx": 55,
+  "kind": "look-alike",
+  "text": "Look-alike: i15 says Almonds, the CNN votes Pistachios (68% of the probability). Same crop family; their spectra overlap.",
+  "x": 1736.0,
+  "y": 18.1
+ },
+ {
+  "fidx": 40,
+  "kind": "label-check",
+  "text": "Worth a look: i15 says Alfalfa, but 100% of pixels look like Corn sorghum sudan. A model mistake, a mapping error, or a crop change during 2018?",
+  "x": 2126.2,
+  "y": 228.9
+ },
+ {
+  "fidx": 16,
+  "kind": "clean",
+  "text": "Walnuts: called right. 98% of its 27,886 pixels agree with i15, field vote 93% Walnuts.",
+  "x": 3621.9,
+  "y": 378.4
+ },
+ {
+  "fidx": 10,
+  "kind": "patch",
+  "text": "Patch: Cotton field called right, but 44% of its pixels disagree, and they come in blocks (clumping 0.70; 0 = noise, 1 = solid). Deviation and NDVI show the patch.",
+  "x": 3681.4,
+  "y": 195.3
+ },
+ {
+  "fidx": 5,
+  "kind": "clean",
+  "text": "Almonds: called right. 97% of its 25,685 pixels agree with i15, field vote 81% Almonds.",
+  "x": 4076.2,
+  "y": 318.2
+ }
+]

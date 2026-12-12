@@ -1,0 +1,670 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1. Setup environment",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\setup_env.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "2. Download first line (2018, 4.4 GB) + 2018 crop map",
+      "type": "process",
+      "command": "${env:USERPROFILE}\\miniconda3\\envs\\hsc\\python.exe",
+      "args": [
+        "scripts/01_download.py",
+        "--year",
+        "2018",
+        "--lines",
+        "ang20181005t222416",
+        "--i15"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "3. Extract pixels",
+      "type": "process",
+      "command": "${env:USERPROFILE}\\miniconda3\\envs\\hsc\\python.exe",
+      "args": [
+        "scripts/02_extract_pixels.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "4. Build dataset",
+      "type": "process",
+      "command": "${env:USERPROFILE}\\miniconda3\\envs\\hsc\\python.exe",
+      "args": [
+        "scripts/03_build_dataset.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "5. Plot spectra",
+      "type": "process",
+      "command": "${env:USERPROFILE}\\miniconda3\\envs\\hsc\\python.exe",
+      "args": [
+        "scripts/04_plot_spectra.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "6. Scene preview (RGB + fields)",
+      "type": "process",
+      "command": "${env:USERPROFILE}\\miniconda3\\envs\\hsc\\python.exe",
+      "args": [
+        "scripts/05_scene_preview.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "7. Run 3-6 (extract -> plots)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\run_pipeline.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "8. Rank flight lines (2018 + Jun-Jul 2017)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\rank_lines.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "9. Download selected lines",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\download_selected.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "10. Finish downloads, then run pipeline",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\download_then_process.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "11. Repair pyarrow, then run pipeline",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\repair_and_process.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "12. Re-extract all lines (overwrite), then run pipeline",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\reextract_all.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "13. Train random forest (2018)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\train_rf.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "14. Experiment grid (tweaks 1-5)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\experiments.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "15. Install PyTorch for GPU + CNN smoke test",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\install_torch_gpu.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "16. CNN smoke test (GPU, 2 min)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\cnn_smoke.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "17. Train 1D-CNN (GPU, field + spatial CV)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\train_cnn.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "18. Results package (CNN refit, maps, fair RF, charts)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\results_package.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "19. Results charts + maps only",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\results_charts.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "20. Pixel analysis + flyover data (4 lines)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\pixels_flyover.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "21. Redo pixel analysis + flyover export (no GPU)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\pixels_flyover_redo.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "22. Check field/image alignment (all lines)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\check_alignment.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "23. Retrain without excluded lines + all results (long)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\retrain_clean.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "24. Flyover views: quick test (part of one line)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\flyover_views_test.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "25. Flyover views + crop layers, all lines (long)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\flyover_views_all.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "26. Rank 2022 lines (Aug-Oct) for the new-year test",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\rank_2022.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "27. Download + extract the 2022 test lines (long, ~180 GB)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\new_year_2022_data.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "28. Fast 2022 download (parallel) + extract + score (long)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\new_year_2022_fast.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "29. Score the 2018 model on 2022 lines downloaded so far",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\new_year_2022_test.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "30. Noise test: score 2022 with smoothed spectra",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\new_year_2022_smooth.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "31. Band test: score 2022 with unstable bands blanked",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\new_year_2022_mask.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "32. Retrain robust CNN (no absorption bands, augmented) + score 2022",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\train_cnn_robust.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "33. Make the robust CNN the main model: maps, pixels, flyover layers (long)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\robust_switch.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "34. Diagnose Python (writes logs/diag_python.log)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\diag_python.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "35. Open the flyover (local web server)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\flyover_open.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

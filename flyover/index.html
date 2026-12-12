@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVIRIS Flyover</title>
+<meta name="description" content="A continuous flight along NASA AVIRIS-NG hyperspectral flight lines over California farmland at 3 m, with band composites, narrow-band indices, the state crop map and a 1D-CNN's crop calls, stopping at fields along the way.">
+<link rel="preload" href="fonts/jost-latin-300-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jost-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jost-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- a soft lens for the glass panels: what passes beneath them bends a little, like thick glass -->
+  <filter id="lg-lens" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.009" numOctaves="2" seed="11" result="noise"/>
+    <feGaussianBlur in="noise" stdDeviation="3" result="soft"/>
+    <feDisplacementMap in="SourceGraphic" in2="soft" scale="24" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <linearGradient id="spectrum-mark" x1="0" x2="1">
+    <stop offset="0" stop-color="#5b4dff"/><stop offset=".22" stop-color="#3d7dff"/><stop offset=".42" stop-color="#2fd08a"/>
+    <stop offset=".62" stop-color="#ffd23f"/><stop offset=".82" stop-color="#ff5a44"/><stop offset="1" stop-color="#8c1d45"/>
+  </linearGradient>
+</svg>
+<div id="stage">
+  <canvas id="view" aria-label="Flight line imagery"></canvas>
+  <div id="shade"></div>
+
+  <div class="hud glass" id="brand">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="5.4" y="10.6" width="13.2" height="2.8" rx="1.4" fill="url(#spectrum-mark)"/></svg>
+    <span>AVIRIS Flyover</span><small>NASA imaging spectrometer, 425 bands at 3 m</small>
+  </div>
+
+  <div class="hud" id="top">
+    <div class="glass" id="bar">
+      <button class="primary" id="b-play" title="Pause or fly on (Space)">Pause</button>
+      <span class="sep"></span>
+      <div class="step" title="Ground speed (left and right arrows)">Speed <button id="b-slow" aria-label="Slower">&minus;</button><output id="o-speed"></output><button id="b-fast" aria-label="Faster">+</button></div>
+      <div class="step" title="Ground size of one screen pixel (up and down arrows)">Detail <button id="b-out" aria-label="Zoom out">&minus;</button><output id="o-zoom"></output><button id="b-in" aria-label="Zoom in">+</button></div>
+      <span class="sep"></span>
+      <label>View <select id="sel-view"></select></label>
+      <label>Flight <select id="sel-line"></select></label>
+      <span class="sep"></span>
+      <div class="step" title="Fly to the previous or next field (S)">Field <button id="b-prev" aria-label="Previous field">&lsaquo;</button><output id="o-stop"></output><button id="b-next" aria-label="Next field">&rsaquo;</button></div>
+      <label class="chk" title="Slow down over chosen fields along the way"><input type="checkbox" id="chk-stops" checked> Stop at fields</label>
+      <label class="chk" title="Switch to the crop layer that fits each field"><input type="checkbox" id="chk-auto" checked> Layer per field</label>
+      <label class="chk" title="Field outlines from the crop map (O)"><input type="checkbox" id="chk-outl" checked> Outlines</label>
+      <span class="sep"></span>
+      <label>At the end <select id="sel-after"><option value="next">Next flight</option><option value="loop">Fly it again</option></select></label>
+      <button id="b-full" title="Full screen (F)">Full screen</button>
+    </div>
+    <div class="glass" id="keys"><span><kbd>Space</kbd>pause</span><span><kbd>&larr;</kbd><kbd>&rarr;</kbd>speed</span><span><kbd>&uarr;</kbd><kbd>&darr;</kbd>detail</span><span><kbd>1</kbd>to<kbd>0</kbd>views</span><span><kbd>S</kbd>next field</span><span><kbd>L</kbd>next flight</span><span><kbd>O</kbd>outlines</span><span><kbd>H</kbd>hide panels</span><span><kbd>F</kbd>full screen</span></div>
+  </div>
+
+  <div class="hud" id="title">
+    <p id="when"><span id="date"></span><span id="coords"></span></p>
+    <h1 id="name">&nbsp;</h1>
+    <p id="blurb"></p>
+    <p id="meta"></p>
+  </div>
+
+  <div class="hud" id="side">
+    <div class="glass" id="legend" hidden></div>
+    <section class="glass" id="card" hidden aria-live="polite">
+      <div class="cd-top"><span id="cd-step"></span><span class="cd-kind" id="cd-kind"></span></div>
+      <h2 id="cd-name"></h2>
+      <p class="cd-sub">on the crop map</p>
+      <p id="cd-verdict"></p>
+      <canvas id="cd-spec" width="280" height="150" aria-label="Spectra of the field"></canvas>
+      <div id="cd-keys"></div>
+      <dl id="cd-stats"></dl>
+    </section>
+  </div>
+
+  <div class="hud glass" id="locator">
+    <div id="instruments"><canvas id="north" width="40" height="40" aria-label="North arrow"></canvas><canvas id="scale" width="180" height="34" aria-label="Scale bar"></canvas></div>
+    <div id="mini"><canvas id="ca" aria-label="Where the flight is in California"></canvas></div>
+    <canvas id="strip" aria-label="The whole flight line; click to jump"></canvas>
+    <div id="progress"><i></i></div>
+    <p id="plan"><span id="plan-a"></span><span id="plan-b"></span></p>
+  </div>
+
+  <div class="hud" id="credit"></div>
+  <div class="hud glass" id="tip" hidden></div>
+  <div class="hud glass" id="status" hidden></div>
+  <div class="hud glass" id="paused" hidden>Paused</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+data/raw/
+data/interim/
+data/processed/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+models/
+logs/
+
+# machine-specific: paths to the Earthdata cookie and netrc files
+.dodsrc
+
+# flyover: keep one flight line (Tulare County, 22 Sep 2018) so the app runs after cloning;
+# tasks 21 and 25 build the rest
+flyover/data/ang*/
+!flyover/data/ang20180922t200321/
+
+# fonts no longer used since the redesign
+flyover/fonts/barlow-*
+flyover/fonts/jetbrains-*
+flyover/fonts/LICENSE-Barlow.txt
+flyover/fonts/LICENSE-JetBrains-Mono.txt
+
+# unfinished renders and OS files
+*.part.mp4
+Thumbs.db
+desktop.ini
+.DS_Store

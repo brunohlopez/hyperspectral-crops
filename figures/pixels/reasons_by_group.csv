@@ -1,0 +1,8 @@
+group,whole field called another crop,"low vegetation (gap, soil, harvest)",unusual patch,look-alike crop (same group),other scattered
+tree_deciduous,0.523,0.09,0.02,0.259,0.108
+tree_citrus_subtropical,0.254,0.146,0.032,0.092,0.477
+vine,0.475,0.023,0.054,0.0,0.448
+pasture,0.575,0.056,0.05,0.054,0.265
+grain_hay,0.73,0.0,0.042,0.03,0.198
+field,0.684,0.03,0.038,0.0,0.248
+truck,0.78,0.021,0.022,0.107,0.07

@@ -1,0 +1,10 @@
+slice,fields,field_accuracy,macro_f1,group_accuracy,pixel_accuracy
+2018 cross-validation: unseen fields,3143,0.8769,0.7697,0.9351,0.8042
+2018 cross-validation: unseen 10 km areas,3143,0.6427,0.3902,0.7795,0.5681
+2022: all fields,1137,0.431,0.1972,0.4978,0.3504
+2022: line ang20220916t175426 (4.1 m pixels),739,0.5156,0.2195,0.5724,0.4002
+2022: line ang20220916t202920 (2.6 m pixels),398,0.2739,0.3467,0.3593,0.2208
+2022: places trained on in 2018,4,0.25,0.2222,0.5,0.2392
+2022: new places,1133,0.4316,0.1978,0.4978,0.3508
+2022: green fields (NDVI >= 0.25),992,0.4718,0.2077,0.5413,0.3774
+2022: bare fields (NDVI < 0.25),145,0.1517,0.07,0.2,0.1507

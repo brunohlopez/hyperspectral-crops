@@ -1,0 +1,132 @@
+{
+ "alfalfa": {
+  "name": "Alfalfa",
+  "color": "#00b894",
+  "group": "Pasture"
+ },
+ "almonds": {
+  "name": "Almonds",
+  "color": "#f47230",
+  "group": "Tree deciduous"
+ },
+ "avocados": {
+  "name": "Avocados",
+  "color": "#4f7f2a",
+  "group": "Tree citrus subtropical"
+ },
+ "carrots": {
+  "name": "Carrots",
+  "color": "#ff922b",
+  "group": "Truck"
+ },
+ "cherries": {
+  "name": "Cherries",
+  "color": "#c2185b",
+  "group": "Tree deciduous"
+ },
+ "citrus": {
+  "name": "Citrus",
+  "color": "#f2c200",
+  "group": "Tree citrus subtropical"
+ },
+ "cole_crops": {
+  "name": "Cole crops",
+  "color": "#74c0fc",
+  "group": "Truck"
+ },
+ "corn_sorghum_sudan": {
+  "name": "Corn sorghum sudan",
+  "color": "#2f9e44",
+  "group": "Field"
+ },
+ "cotton": {
+  "name": "Cotton",
+  "color": "#f1f3f5",
+  "group": "Field"
+ },
+ "flowers_nursery": {
+  "name": "Flowers nursery",
+  "color": "#f783ac",
+  "group": "Truck"
+ },
+ "grapes": {
+  "name": "Grapes",
+  "color": "#6a4ce2",
+  "group": "Vine"
+ },
+ "lettuce_leafy": {
+  "name": "Lettuce leafy",
+  "color": "#a9e34b",
+  "group": "Truck"
+ },
+ "melons_squash_cucumbers": {
+  "name": "Melons squash cucumbers",
+  "color": "#ffd8a8",
+  "group": "Truck"
+ },
+ "onions_garlic": {
+  "name": "Onions garlic",
+  "color": "#c0a0e0",
+  "group": "Truck"
+ },
+ "other_deciduous": {
+  "name": "Other deciduous",
+  "color": "#d9a38b",
+  "group": "Tree deciduous"
+ },
+ "other_grain_hay": {
+  "name": "Other grain hay",
+  "color": "#c9b458",
+  "group": "Grain hay"
+ },
+ "other_truck": {
+  "name": "Other truck",
+  "color": "#4dabf7",
+  "group": "Truck"
+ },
+ "pasture_grass": {
+  "name": "Pasture grass",
+  "color": "#7fd6b0",
+  "group": "Pasture"
+ },
+ "peaches_nectarines": {
+  "name": "Peaches nectarines",
+  "color": "#ffab76",
+  "group": "Tree deciduous"
+ },
+ "pistachios": {
+  "name": "Pistachios",
+  "color": "#b5c934",
+  "group": "Tree deciduous"
+ },
+ "plums_prunes_apricots": {
+  "name": "Plums prunes apricots",
+  "color": "#7b3fa0",
+  "group": "Tree deciduous"
+ },
+ "pomegranates": {
+  "name": "Pomegranates",
+  "color": "#e0475b",
+  "group": "Tree deciduous"
+ },
+ "potatoes": {
+  "name": "Potatoes",
+  "color": "#a07850",
+  "group": "Truck"
+ },
+ "tomatoes": {
+  "name": "Tomatoes",
+  "color": "#e03131",
+  "group": "Truck"
+ },
+ "walnuts": {
+  "name": "Walnuts",
+  "color": "#8c4a1c",
+  "group": "Tree deciduous"
+ },
+ "wheat": {
+  "name": "Wheat",
+  "color": "#e8d27c",
+  "group": "Grain hay"
+ }
+}

@@ -1,0 +1,11 @@
+# LF everywhere, CRLF for Windows batch files
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.woff2 binary
+*.mp4 binary
+*.parquet binary

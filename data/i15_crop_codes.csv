@@ -1,0 +1,106 @@
+code,class_code,class_name,crop_name,crop_group,perennial,rs_grouped,in_rs_domain_2021,landiq_2014_name,model_class,notes
+G1,G,Grain and Hay Crops,Barley,grain_hay,False,False,False,,other_grain_hay,
+G2,G,Grain and Hay Crops,Wheat,grain_hay,False,False,True,Wheat,wheat,
+G3,G,Grain and Hay Crops,Oats,grain_hay,False,False,False,,other_grain_hay,
+G6,G,Grain and Hay Crops,Miscellaneous grain and hay,grain_hay,False,True,True,Miscellaneous Grain and Hay,other_grain_hay,"RS group: barley, cover crops (soil building), forage mixes, mixed grain and hay, oats, cereal rye, triticale, vetch"
+G7,G,Grain and Hay Crops,Mixed grain and hay,grain_hay,False,False,False,,other_grain_hay,
+R1,R,Rice,Rice,rice,False,False,True,Rice,rice,
+R2,R,Rice,Wild rice,rice,False,False,True,Wild Rice,wild_rice,
+F1,F,Field Crops,Cotton,field,False,False,True,Cotton,cotton,
+F2,F,Field Crops,Safflower,field,False,False,True,Safflower,safflower,
+F3,F,Field Crops,Flax,field,False,False,False,,other_field,
+F4,F,Field Crops,Hops,field,False,False,False,,other_field,
+F5,F,Field Crops,Sugar beets,field,False,False,True,,sugar_beets,
+F6,F,Field Crops,Corn (field and sweet),field,False,False,False,,corn_sorghum_sudan,
+F7,F,Field Crops,Grain sorghum,field,False,False,False,,corn_sorghum_sudan,
+F8,F,Field Crops,Sudan,field,False,False,False,,corn_sorghum_sudan,
+F9,F,Field Crops,Castor beans,field,False,False,False,,other_field,
+F10,F,Field Crops,Beans (dry),field,False,True,True,Beans (Dry),dry_beans,"RS group: blackeye, castor, common beans (kidney, pinto, black, cranberry), garbanzo, lima"
+F11,F,Field Crops,Miscellaneous field crops,field,False,True,True,Miscellaneous Field Crops,other_field,"RS group: flax, hemp, hops, horse radish, millet, mint, quinoa, sugar cane, mixed field crops"
+F12,F,Field Crops,Sunflowers,field,False,False,True,Sunflowers,sunflowers,
+F13,F,Field Crops,Hybrid sorghum/Sudan,field,False,False,False,,corn_sorghum_sudan,
+F14,F,Field Crops,Millet,field,False,False,False,,other_field,
+F15,F,Field Crops,Sugar cane,field,False,False,False,,other_field,
+F16,F,Field Crops,"Corn, sorghum or Sudan",field,False,True,True,"Corn, Sorghum and Sudan",corn_sorghum_sudan,"RS group: corn (field and sweet), hybrid sorghum/Sudan grass"
+P1,P,Pasture,Alfalfa and alfalfa mixtures,pasture,True,False,True,Alfalfa and Alfalfa Mixtures,alfalfa,Multi-year stand; cut several times per season
+P2,P,Pasture,Clover,pasture,False,False,False,,pasture_grass,
+P3,P,Pasture,Mixed pasture,pasture,False,True,True,Mixed Pasture,pasture_grass,"RS group: clover, mixed pasture incl. high water table, native pasture"
+P4,P,Pasture,Native pasture,pasture,False,False,True,,pasture_grass,
+P5,P,Pasture,Induced high water table,pasture,False,False,True,,pasture_grass,
+P6,P,Pasture,Miscellaneous grasses,pasture,False,True,True,Miscellaneous Grasses,pasture_grass,"RS group: bermudagrass, forage grass, Klein grass, ryegrass, teff, turf"
+P7,P,Pasture,Turf farms,pasture,False,False,True,,turf_farm,
+P8,P,Pasture,Bermuda grass,pasture,False,False,False,,pasture_grass,
+P9,P,Pasture,Rye grass,pasture,False,False,False,,pasture_grass,
+P10,P,Pasture,Klein grass,pasture,False,False,False,,pasture_grass,
+T1,T,"Truck, Nursery and Berry Crops",Artichokes,truck,False,False,False,,other_truck,
+T2,T,"Truck, Nursery and Berry Crops",Asparagus,truck,False,False,False,,other_truck,
+T3,T,"Truck, Nursery and Berry Crops",Beans (green),truck,False,False,False,,other_truck,
+T4,T,"Truck, Nursery and Berry Crops",Cole crops,truck,False,True,True,Cole Crops,cole_crops,"RS group: broccoli, Brussels sprouts, cabbage, cauliflower, kale, mixed cole crops"
+T6,T,"Truck, Nursery and Berry Crops",Carrots,truck,False,False,True,Carrots,carrots,
+T7,T,"Truck, Nursery and Berry Crops",Celery,truck,False,False,False,,other_truck,
+T8,T,"Truck, Nursery and Berry Crops",Lettuce (all types),truck,False,False,False,,lettuce_leafy,
+T9,T,"Truck, Nursery and Berry Crops","Melons, squash and cucumbers",truck,False,True,True,"Melons, Squash and Cucumbers",melons_squash_cucumbers,"RS group: cantaloupe, cucumber, gourds, honeydew, pumpkins, squash, watermelon, zucchini"
+T10,T,"Truck, Nursery and Berry Crops",Onions and garlic,truck,False,False,True,Onions and Garlic,onions_garlic,
+T11,T,"Truck, Nursery and Berry Crops",Peas,truck,False,False,False,,other_truck,
+T12,T,"Truck, Nursery and Berry Crops",Potatoes,truck,False,False,True,,potatoes,
+T13,T,"Truck, Nursery and Berry Crops",Sweet potatoes,truck,False,False,True,,potatoes,
+T14,T,"Truck, Nursery and Berry Crops",Spinach,truck,False,False,False,,lettuce_leafy,
+T15,T,"Truck, Nursery and Berry Crops",Tomatoes (processing),truck,False,False,False,,tomatoes,
+T16,T,"Truck, Nursery and Berry Crops","Flowers, nursery and Christmas tree farms",truck,True,True,True,"Flowers, Nursery and Christmas Tree Farms",flowers_nursery,"RS group: cannabis, Christmas trees, cut flowers, lavender, ornamental/transplant/tree nursery"
+T17,T,"Truck, Nursery and Berry Crops",Mixed truck (four or more),truck,False,False,False,,other_truck,
+T18,T,"Truck, Nursery and Berry Crops",Miscellaneous truck,truck,False,True,True,Miscellaneous Truck Crops,other_truck,"RS group: artichokes, asparagus, basil, bok choy, green beans, herbs, celery, chard, eggplant, fennel, leeks, okra, parsley, peas, radishes, turnips, etc."
+T19,T,"Truck, Nursery and Berry Crops",Bush berries,truck,True,True,True,Bush Berries,bush_berries,"RS group: blueberries, blackberries, raspberries, other bushberries"
+T20,T,"Truck, Nursery and Berry Crops",Strawberries,truck,False,False,True,Strawberries,strawberries,
+T21,T,"Truck, Nursery and Berry Crops","Peppers (chili, bell, etc.)",truck,False,False,True,Peppers,peppers,
+T22,T,"Truck, Nursery and Berry Crops",Broccoli,truck,False,False,False,,cole_crops,
+T23,T,"Truck, Nursery and Berry Crops",Cabbage,truck,False,False,False,,cole_crops,
+T24,T,"Truck, Nursery and Berry Crops",Cauliflower,truck,False,False,False,,cole_crops,
+T25,T,"Truck, Nursery and Berry Crops",Brussels sprouts,truck,False,False,False,,cole_crops,
+T26,T,"Truck, Nursery and Berry Crops",Tomatoes (market),truck,False,False,False,,tomatoes,
+T27,T,"Truck, Nursery and Berry Crops",Greenhouse,truck,False,False,True,Greenhouse,exclude,Roof/plastic over the crop; not a crop spectrum
+T28,T,"Truck, Nursery and Berry Crops",Blueberries,truck,True,False,False,,bush_berries,
+T29,T,"Truck, Nursery and Berry Crops",Asian leafy vegetables,truck,False,False,False,,lettuce_leafy,
+T30,T,"Truck, Nursery and Berry Crops",Lettuce or leafy greens,truck,False,True,True,Lettuce/Leafy Greens,lettuce_leafy,RS group
+T31,T,"Truck, Nursery and Berry Crops",Potato or sweet potato,truck,False,True,False,Potatoes and Sweet Potatoes,potatoes,RS group
+T32,T,"Truck, Nursery and Berry Crops",Tomatoes (processing and market),truck,False,True,True,Tomatoes,tomatoes,RS group
+D1,D,Deciduous Fruits and Nuts,Apples,tree_deciduous,True,False,True,Apples,apples,
+D2,D,Deciduous Fruits and Nuts,Apricots,tree_deciduous,True,False,True,,plums_prunes_apricots,Merged with D7/D8/D16 because 2014 and the RS legend group them
+D3,D,Deciduous Fruits and Nuts,Cherries,tree_deciduous,True,False,True,Cherries,cherries,
+D5,D,Deciduous Fruits and Nuts,Peaches and nectarines,tree_deciduous,True,False,True,Peaches/Nectarines,peaches_nectarines,
+D6,D,Deciduous Fruits and Nuts,Pears,tree_deciduous,True,False,True,Pears,pears,
+D7,D,Deciduous Fruits and Nuts,Plums,tree_deciduous,True,False,True,,plums_prunes_apricots,
+D8,D,Deciduous Fruits and Nuts,Prunes,tree_deciduous,True,False,True,,plums_prunes_apricots,
+D9,D,Deciduous Fruits and Nuts,Figs,tree_deciduous,True,False,False,,other_deciduous,
+D10,D,Deciduous Fruits and Nuts,Miscellaneous deciduous,tree_deciduous,True,True,True,Miscellaneous Deciduous,other_deciduous,"RS group: chestnuts, figs, hazelnuts, jujube, persimmons, mixed deciduous"
+D11,D,Deciduous Fruits and Nuts,Mixed deciduous,tree_deciduous,True,False,False,,other_deciduous,
+D12,D,Deciduous Fruits and Nuts,Almonds,tree_deciduous,True,False,True,Almonds,almonds,
+D13,D,Deciduous Fruits and Nuts,Walnuts,tree_deciduous,True,False,True,Walnuts,walnuts,
+D14,D,Deciduous Fruits and Nuts,Pistachios,tree_deciduous,True,False,True,Pistachios,pistachios,
+D15,D,Deciduous Fruits and Nuts,Pomegranates,tree_deciduous,True,False,True,Pomegranates,pomegranates,
+D16,D,Deciduous Fruits and Nuts,"Plums, prunes or apricots",tree_deciduous,True,True,False,"Plums, Prunes and Apricots",plums_prunes_apricots,RS group
+D17,D,Deciduous Fruits and Nuts,Pecans,tree_deciduous,True,False,True,,pecans,Newer code (shown as an addition in the 2022 legend)
+C,C,Citrus and Subtropical,Citrus (no subclass),tree_citrus_subtropical,True,True,True,Citrus,citrus,"RS group: clementine, grapefruit, lemons, limes, oranges, pomelos, tangelos, tangerines"
+C1,C,Citrus and Subtropical,Grapefruit,tree_citrus_subtropical,True,False,False,,citrus,
+C2,C,Citrus and Subtropical,Lemons,tree_citrus_subtropical,True,False,False,,citrus,
+C3,C,Citrus and Subtropical,Oranges,tree_citrus_subtropical,True,False,False,,citrus,
+C4,C,Citrus and Subtropical,Dates,tree_citrus_subtropical,True,False,True,Dates,dates,
+C5,C,Citrus and Subtropical,Avocados,tree_citrus_subtropical,True,False,True,Avocados,avocados,
+C6,C,Citrus and Subtropical,Olives,tree_citrus_subtropical,True,True,True,Olives,olives,RS group: oil and table olives
+C7,C,Citrus and Subtropical,Miscellaneous subtropical fruits,tree_citrus_subtropical,True,True,True,Miscellaneous Subtropical Fruits,other_subtropical,"RS group: cherimoya, guava, jojoba, mango, Mexican hawthorn, nopal, mixed subtropical"
+C8,C,Citrus and Subtropical,Kiwis,tree_citrus_subtropical,True,False,True,Kiwis,kiwis,
+C9,C,Citrus and Subtropical,Jojoba,tree_citrus_subtropical,True,False,False,,other_subtropical,
+C10,C,Citrus and Subtropical,Eucalyptus,tree_citrus_subtropical,True,False,True,,other_subtropical,
+C11,C,Citrus and Subtropical,Mixed subtropical fruits,tree_citrus_subtropical,True,False,False,,other_subtropical,
+V,V,Vineyards,Grapes (no subclass),vine,True,True,True,Grapes,grapes,"RS group: raisin, table and wine grapes"
+V1,V,Vineyards,Table grapes,vine,True,False,False,,grapes,
+V2,V,Vineyards,Wine grapes,vine,True,False,False,,grapes,
+V3,V,Vineyards,Raisin grapes,vine,True,False,False,,grapes,
+I1,I,Idle,Idle: not cropped this or last season but cropped within 3 years,idle,False,False,True,Idle,idle,
+I2,I,Idle,Idle: new land being prepared for crop production,idle,False,False,False,,idle,
+I4,I,Idle,Idle: long term (4+ years),idle,False,False,True,,idle,
+X,X,Unclassified Fallow,"Not cropped, or unclassified at time of analysis; idle status not determined",idle,False,False,True,,exclude,Ambiguous label; keep out of training
+YP,YP,Young Perennial,Young perennial fruits and nuts (young orchards and vineyards),young_perennial,True,True,True,Young Perennials,exclude,Mostly bare soil between small trees; crop type unknown
+S,S,Semiagricultural,Semiagricultural and incidental to agriculture,non_crop,False,False,False,,non_crop,"S1 farmsteads, S2 feedlots, S3 dairies, S4 poultry, S5 farmsteads w/o residence, S6 misc semi-ag"
+U,U,Urban,"Urban: residential, commercial, industrial",non_crop,False,False,True,Urban,non_crop,"Covers UR (residential), UC (commercial), UI (industrial), UL (landscape), UV (vacant) subclasses"
+UL2,UL,Urban Landscape,Golf course (irrigated),non_crop,False,False,True,,non_crop,
+NR,NR,Native - Riparian Vegetation,Riparian vegetation / managed wetland,non_crop,False,False,False,Managed Wetland,non_crop,"2014 'Managed Wetland' mapped here; native classes are NC, NV, NR, NW, NB"
