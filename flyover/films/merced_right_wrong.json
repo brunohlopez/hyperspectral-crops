@@ -1,0 +1,28 @@
+{
+  "line": "ang20181005t230428",
+  "W": 1080, "H": 1350, "fps": 30,
+  "seconds": 66,
+  "speed": 260,
+  "zoom": 1,
+  "start": 0.0,
+  "hold": 6,
+  "endCard": 3.5,
+  "stops": [1, 2, 3, 4],
+  "score": true,
+  "cues": [[0, "true"], [4.5, "pred"], [8.4, "agree"]],
+  "captions": [
+    [0.4, "Every pixel is a 425-band spectrum, 3.1 m across"],
+    [4.6, "A 1D-CNN reads each spectrum and names the crop"],
+    [18.0, "Light where the model agrees with California's crop map, red where it doesn't"],
+    [36.5, "A field can be called right while some of its pixels disagree"],
+    [51.2, "Peaches and almonds are close relatives, so their spectra overlap"],
+    [62.8, ""]
+  ],
+  "end": {
+    "title": "Merced County, California",
+    "where": "5 October 2018, 37.47° N 120.81° W",
+    "meta": "347 mapped fields: 314 called right, 33 wrong",
+    "meta2": "86% right on 3,143 fields it never trained on",
+    "credit": "NASA/JPL-Caltech AVIRIS-NG, California DWR i15 crop map (Land IQ)"
+  }
+}

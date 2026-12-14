@@ -1,0 +1,93 @@
+{
+ "line": "burn_santa_barbara",
+ "W": 1080,
+ "H": 1350,
+ "fps": 30,
+ "seconds": 66,
+ "speed": 650,
+ "zoom": 1,
+ "start": 0.0,
+ "hold": 11,
+ "endCard": 3.5,
+ "stops": [
+  1
+ ],
+ "cues": [
+  [
+   0,
+   "true_2019"
+  ],
+  [
+   5.5,
+   "swir_2019"
+  ],
+  [
+   23,
+   "nbr_2019"
+  ],
+  [
+   31,
+   "true_2019"
+  ],
+  [
+   38.5,
+   "true_2020"
+  ],
+  [
+   48,
+   "nbr_2019"
+  ],
+  [
+   52,
+   "nbr_2020"
+  ],
+  [
+   56,
+   "dnbr"
+  ]
+ ],
+ "captions": [
+  [
+   0.4,
+   "The mountains above Santa Barbara, 29 June 2019"
+  ],
+  [
+   5.6,
+   "Shortwave infrared: plants green, bare and burned ground purple-red"
+  ],
+  [
+   11.5,
+   "Outlined in gold: the Thomas Fire of December 2017, 19 months on"
+  ],
+  [
+   23.1,
+   "Burn ratio from narrow bands at 860 and 2,200 nm: brown where plants are sparse"
+  ],
+  [
+   31.1,
+   "Ahead, the Cave Fire will burn this ground in November 2019"
+  ],
+  [
+   38.6,
+   "The same ground on 31 July 2020"
+  ],
+  [
+   44.5,
+   ""
+  ],
+  [
+   60.6,
+   "Burn severity: how far the burn ratio fell, the season's own change taken out"
+  ]
+ ],
+ "source": "NASA/JPL-Caltech AVIRIS-NG; CAL FIRE FRAP fire perimeters",
+ "autoView": false,
+ "end": {
+  "title": "Above Santa Barbara, California",
+  "where": "29 June 2019 and 31 July 2020, 34.48° N 119.64° W",
+  "meta": "Cave Fire, 25 November 2019: burn ratio down 0.23 inside its perimeter",
+  "meta2": "Thomas Fire, December 2017: its scar still shows 19 and 32 months later",
+  "credit": "NASA/JPL-Caltech AVIRIS-NG, CAL FIRE FRAP fire perimeters"
+ },
+ "title": "Santa Barbara County, California"
+}

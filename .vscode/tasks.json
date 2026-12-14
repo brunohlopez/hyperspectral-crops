@@ -665,6 +665,82 @@
         "clear": true
       },
       "problemMatcher": []
+    },
+    {
+      "label": "36. Download the 2022 lines for the films (long, ~113 GB)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\films_download.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "37. Find AVIRIS-NG lines over burn scars (CAL FIRE perimeters, no imagery)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\burn_scar_search.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "38. Download the lines for films 2 and 4 (2018-vs-2022 farms, Cave Fire; ~55 GB)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\films_download_more.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "39. Film layers: 2018 vs 2022, Cave Fire, Santa Barbara time-lapse (~15 min, GPU)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\film_layers.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
     }
   ]
 }

@@ -15,6 +15,11 @@ logs/
 flyover/data/ang*/
 !flyover/data/ang20180922t200321/
 
+# film-only layers (task 39, scripts/17_film_layers.py) are rebuilt the same way
+flyover/data/burn_*/
+flyover/data/timelapse_*/
+flyover/data/film_lines.json
+
 # fonts no longer used since the redesign
 flyover/fonts/barlow-*
 flyover/fonts/jetbrains-*

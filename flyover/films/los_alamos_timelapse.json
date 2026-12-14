@@ -1,0 +1,235 @@
+{
+ "line": "timelapse_los_alamos",
+ "W": 1080,
+ "H": 1350,
+ "fps": 30,
+ "seconds": 58,
+ "speed": 22,
+ "zoom": 1,
+ "start": 0.0,
+ "endCard": 3.5,
+ "stops": "none",
+ "transition": "fade",
+ "wipe": 0.5,
+ "timeline": true,
+ "cues": [
+  [
+   0,
+   "true_20220224"
+  ],
+  [
+   3.2,
+   "true_20220228"
+  ],
+  [
+   4.4,
+   "true_20220308"
+  ],
+  [
+   5.6,
+   "true_20220316"
+  ],
+  [
+   6.8,
+   "true_20220322"
+  ],
+  [
+   8.0,
+   "true_20220405"
+  ],
+  [
+   9.2,
+   "true_20220412"
+  ],
+  [
+   10.4,
+   "true_20220420"
+  ],
+  [
+   11.6,
+   "true_20220429"
+  ],
+  [
+   12.8,
+   "true_20220503"
+  ],
+  [
+   14.0,
+   "true_20220511"
+  ],
+  [
+   15.2,
+   "true_20220517"
+  ],
+  [
+   16.4,
+   "true_20220529"
+  ],
+  [
+   17.6,
+   "true_20220915"
+  ],
+  [
+   20.5,
+   "ndvi_20220224"
+  ],
+  [
+   21.7,
+   "ndvi_20220228"
+  ],
+  [
+   22.9,
+   "ndvi_20220308"
+  ],
+  [
+   24.1,
+   "ndvi_20220316"
+  ],
+  [
+   25.3,
+   "ndvi_20220322"
+  ],
+  [
+   26.5,
+   "ndvi_20220405"
+  ],
+  [
+   27.7,
+   "ndvi_20220412"
+  ],
+  [
+   28.9,
+   "ndvi_20220420"
+  ],
+  [
+   30.1,
+   "ndvi_20220429"
+  ],
+  [
+   31.3,
+   "ndvi_20220503"
+  ],
+  [
+   32.5,
+   "ndvi_20220511"
+  ],
+  [
+   33.7,
+   "ndvi_20220517"
+  ],
+  [
+   34.9,
+   "ndvi_20220529"
+  ],
+  [
+   36.1,
+   "ndvi_20220915"
+  ],
+  [
+   39.0,
+   "water_20220224"
+  ],
+  [
+   40.2,
+   "water_20220228"
+  ],
+  [
+   41.4,
+   "water_20220308"
+  ],
+  [
+   42.6,
+   "water_20220316"
+  ],
+  [
+   43.8,
+   "water_20220322"
+  ],
+  [
+   45.0,
+   "water_20220405"
+  ],
+  [
+   46.2,
+   "water_20220412"
+  ],
+  [
+   47.4,
+   "water_20220420"
+  ],
+  [
+   48.6,
+   "water_20220429"
+  ],
+  [
+   49.8,
+   "water_20220503"
+  ],
+  [
+   51.0,
+   "water_20220511"
+  ],
+  [
+   52.2,
+   "water_20220517"
+  ],
+  [
+   53.4,
+   "water_20220529"
+  ],
+  [
+   54.6,
+   "water_20220915"
+  ]
+ ],
+ "captions": [
+  [
+   0.3,
+   "Oak savanna near Los Alamos, Santa Barbara County"
+  ],
+  [
+   4.0,
+   "14 NASA flights over the same ground, February to September 2022"
+  ],
+  [
+   10.0,
+   "Winter rain greens the hills; by May the grass is dry and gold"
+  ],
+  [
+   16.5,
+   ""
+  ],
+  [
+   20.6,
+   "NDVI: green where leaves are dense and growing"
+  ],
+  [
+   27.0,
+   "The oaks stay green while the grass beneath them fades"
+  ],
+  [
+   33.5,
+   ""
+  ],
+  [
+   39.1,
+   "Leaf water, from the 1,240 nm absorption: the hills dry out"
+  ],
+  [
+   46.0,
+   "The hay fields on the valley floor stay wet into May"
+  ],
+  [
+   52.0,
+   ""
+  ]
+ ],
+ "source": "NASA/JPL-Caltech AVIRIS-NG; NASA SHIFT campaign, 2022",
+ "end": {
+  "title": "Los Alamos, Santa Barbara County",
+  "where": "24 February to 15 September 2022, 34.70° N 120.15° W",
+  "meta": "14 flights of NASA's SHIFT campaign, 4.6 by 2.5 km at 5 m",
+  "meta2": "Mean NDVI fell from 0.62 to 0.19",
+  "credit": "NASA/JPL-Caltech AVIRIS-NG, NASA SHIFT campaign"
+ }
+}

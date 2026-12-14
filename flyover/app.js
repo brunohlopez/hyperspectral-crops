@@ -25,6 +25,8 @@ const KIND = {
   'look-alike': { name: 'Look-alike crops', view: 'pred' },
   'label-check': { name: 'Worth a second look', view: 'agree' },
   patch: { name: 'Patch inside a field', view: 'deviation' },
+  change: { name: 'Changed crop', view: null },                 // films comparing years (17_film_layers.py)
+  fire: { name: 'Burn scar', view: 'dnbr' },
 };
 const NICE = {
   onions_garlic: 'Onions and garlic', corn_sorghum_sudan: 'Corn, sorghum, sudan', melons_squash_cucumbers: 'Melons and squash',
@@ -40,7 +42,7 @@ const BANDS = {
   true: { rgb: [640, 550, 470] }, cir: { rgb: [860, 650, 550] }, swir: { rgb: [2200, 865, 650] }, agri: { rgb: [1610, 860, 470] },
   ndvi: { at: [670, 800] }, ndre: { at: [720, 790] }, rep: { span: [680, 760] }, water: { at: [860, 1240] }, pri: { at: [531, 570] },
   residue: { at: [2030, 2100, 2210] }, clay: { at: [2120, 2205, 2250] }, pca: { all: true }, pred: { all: true }, agree: { all: true },
-  deviation: { all: true },
+  deviation: { all: true }, nbr: { at: [860, 2200] },
 };
 const S2 = [[443, 20], [490, 65], [560, 35], [665, 30], [705, 15], [740, 15], [783, 20], [842, 115], [865, 20], [945, 20], [1375, 30], [1610, 90], [2190, 180]];
 const GAPS = [[1335, 1460], [1785, 1965]];                                                   // water vapour: no usable bands
@@ -176,16 +178,19 @@ function buildViews(list) {
   for (const v of crop) S.views[v.id] = v;
   S.order = VIEW_ORDER.filter(id => S.views[id]);
 }
-const isOverlay = v => v.kind === 'crop' || v.kind === 'agree' || v.kind === 'deviation';
+const isOverlay = v => !!v && (v.kind === 'crop' || v.kind === 'agree' || v.kind === 'deviation' || !!v.overlay);
+const baseOf = id => (S.views[id] && S.views[id].base) || 'true';           // the picture an overlay is drawn over
+const rulerOf = v => v && (v.ruler || (BANDS[v.id] ? v.id : null));
 function viewHi(v, L) { return v.id === 'deviation' ? (L && L.meta.deviation_max_deg) || 20 : v.hi; }
 function rampFor(v, L) { return v.id === 'deviation' ? MAGMA.map(([t, c]) => [t * viewHi(v, L), c]) : v.ramp; }
 
 /* ---- a flight line ---- */
 async function loadLine(id) {
   if (S.cache.has(id)) return S.cache.get(id);
-  const meta = S.lines.find(l => l.line_id === id), base = 'data/' + id + '/';
+  const meta = S.lines.find(l => l.line_id === id) || (S.filmLines || []).find(l => l.line_id === id), base = 'data/' + id + '/';
   const [view, fields, stops] = await Promise.all([S.metas[id] ? S.metas[id] : getJSON(base + 'view.json'), getJSON(base + 'fields.json'), getJSON(base + 'stops.json')]);
   S.metas[id] = view;
+  for (const v of view.extra_views || []) S.views[v.id] = { ...v };          // other dates on this picture (17_film_layers.py)
   const L = { id, meta, view, base, fields, stops, img: {}, loading: {}, W: meta.width, H: meta.height, pxm: meta.px_m || view.px_m || 3 };
   L.all = new Path2D();
   for (const f of fields) {
@@ -223,8 +228,8 @@ function image(L, id) {
   if (!L.loading[f]) L.loading[f] = getImage(L.base + f).then(b => (L.img[f] = b)).catch(e => { console.warn(e); return null; });
   return L.loading[f];
 }
-const ready = (L, id) => { const v = S.views[id]; if (!v) return false; return !!L.img[fileOf(L, id)] && (!isOverlay(v) || !!L.img[fileOf(L, 'true')]); };
-function want(L, id) { image(L, id); if (isOverlay(S.views[id])) image(L, 'true'); }
+const ready = (L, id) => { const v = S.views[id]; if (!v) return false; return !!L.img[fileOf(L, id)] && (!isOverlay(v) || !!L.img[fileOf(L, baseOf(id))]); };
+function want(L, id) { image(L, id); if (isOverlay(S.views[id])) image(L, baseOf(id)); }
 function forget(L) { for (const k in L.img) { try { L.img[k].close(); } catch (e) { /* already gone */ } } L.img = {}; L.loading = {}; }
 
 /* ---- camera ---- */
@@ -235,10 +240,18 @@ const cruiseScale = () => fillScale(S.L) * CFG.zooms[S.zoomI];
 const bandMid = L => (L.band.y0 + L.band.y1) / 2;
 const startX = L => L.band.x0 + along() / 2 / cruiseScale() + 4;
 const endX = L => L.band.x1 - along() / 2 / S.cam.s - 4;
+/* where the swath lies across the picture at x, [y0, y1]: a band path follows two flights' drifting swaths */
+function bandAt(L, x) {
+  const p = L.bandPath; if (!p || !p.length) return [L.band.y0, L.band.y1];
+  if (x <= p[0][0]) return [p[0][1], p[0][2]];
+  for (let i = 1; i < p.length; i++) if (x <= p[i][0]) { const t = (x - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); return [lerp(p[i - 1][1], p[i][1], t), lerp(p[i - 1][2], p[i][2], t)]; }
+  const q = p[p.length - 1]; return [q[1], q[2]];
+}
+const midAt = (L, x) => { const [a, b] = bandAt(L, x); return (a + b) / 2; };
 function clampCam() {
   const L = S.L, c = S.cam; if (!L) return;
   const ha = along() / 2 / c.s, hc = across() / 2 / c.s, near = (F.phase === 'approach' || F.phase === 'hold' || F.phase === 'depart') && F.yb;
-  const y0 = near ? F.yb[0] : L.band.y0, y1 = near ? F.yb[1] : L.band.y1;                 // a field at the swath edge may show the edge
+  const [b0, b1] = bandAt(L, c.x), y0 = near ? F.yb[0] : b0, y1 = near ? F.yb[1] : b1;        // a field at the swath edge may show the edge
   c.x = L.band.x1 - L.band.x0 > 2 * ha ? clamp(c.x, L.band.x0 + ha, L.band.x1 - ha) : (L.band.x0 + L.band.x1) / 2;
   c.y = y1 - y0 > 2 * hc ? clamp(c.y, y0 + hc, y1 - hc) : (y0 + y1) / 2;
 }
@@ -277,7 +290,8 @@ function beginStop(i, transit) {
   F.dip = transit ? clamp(Math.log(1 + Math.abs(st.cx - S.cam.x) * S.cam.s / along()) * 0.3, 0, 0.45) : 0;
   S.sel = f; S.selStop = st; F.lock = 0; F.card = { f, st, i };
   F.yb = [Math.min(L.band.y0, f.bb[1] - 20), Math.max(L.band.y1, f.bb[3] + 20)];
-  if (S.autoView) setView(KIND[st.kind] ? KIND[st.kind].view : S.userView, true);
+  const kv = st.view || (KIND[st.kind] && KIND[st.kind].view);
+  if (S.autoView) setView(kv || S.userView, true);
   F.to = frameField(f);
   if (!FILM.on) showCard(f, st, i);
 }
@@ -296,7 +310,7 @@ function step(dt) {
   const v = CFG.speeds[S.speedI] / L.pxm, c = S.cam;
   if (F.phase === 'cruise') {
     c.x += v * dt;
-    c.y = lerp(c.y, bandMid(L), 1 - Math.exp(-dt * 2.2));
+    c.y = lerp(c.y, midAt(L, c.x), 1 - Math.exp(-dt * 2.2));
     c.s = lerp(c.s, cruiseScale(), 1 - Math.exp(-dt * 3));
     const i = S.stopsOn ? F.next : -1, st = i >= 0 ? L.stops[i] : null;
     if (st) {
@@ -319,7 +333,7 @@ function step(dt) {
   } else if (F.phase === 'depart') {
     F.t += dt; const u = Math.min(1, F.t / CFG.departS), e = ease(u);
     c.x = F.from.x + v * CFG.departS * u * u / 2;                                       // back up to cruising speed
-    c.y = lerp(F.from.y, bandMid(L), e);
+    c.y = lerp(F.from.y, midAt(L, c.x), e);
     c.s = Math.exp(lerp(Math.log(F.from.s), Math.log(cruiseScale()), e));
     F.lock = 1 - smooth(Math.min(1, u * 2));
     if (u >= 1) F.phase = 'cruise';
@@ -348,13 +362,13 @@ function stepFade(dt) {
 }
 function restartFlight() {
   const L = S.L; F.card = null;
-  S.cam.s = cruiseScale(); S.cam.x = startX(L); S.cam.y = bandMid(L); clampCam();
+  S.cam.s = cruiseScale(); S.cam.x = startX(L); S.cam.y = midAt(L, S.cam.x); clampCam();
   F.next = nextStopIndex(0); F.stop = -1; F.lock = 0; S.sel = null; S.selStop = null;
 }
 async function openLine(id, faded) {
   status('Loading the flight of ' + fmtDate(S.lines.find(l => l.line_id === id).date));
   const old = S.L, L = await loadLine(id);
-  await Promise.all([image(L, S.userView), isOverlay(S.views[S.userView]) ? image(L, 'true') : null]);
+  await Promise.all([image(L, S.userView), isOverlay(S.views[S.userView]) ? image(L, baseOf(S.userView)) : null]);
   if (old && old !== L) { forget(old); S.cache.delete(old.id); }
   for (const [k, M] of S.cache) if (k !== id) { forget(M); S.cache.delete(k); }
   S.L = L; S.view = S.userView; S.prevView = null; S.wipe = 1;
@@ -381,7 +395,7 @@ function setView(id, temp) {
 
 /* ---- drawing the map ---- */
 function drawPicture(c, L, id) {
-  const v = S.views[id], img = L.img[fileOf(L, id)], base = L.img[fileOf(L, 'true')];
+  const v = S.views[id], img = L.img[fileOf(L, id)], base = L.img[fileOf(L, baseOf(id))];
   if (isOverlay(v)) {
     if (!base) return false;
     c.drawImage(base, 0, 0);
@@ -405,7 +419,8 @@ function renderMap(c, vp, k, o = {}) {
   const wiping = S.prevView && S.wipe < 1, p = wiping ? ease(S.wipe) : 1;
   c.setTransform(...M);
   drawPicture(c, L, wiping ? S.prevView : S.view);
-  if (wiping && p > 0) {
+  if (wiping && p > 0 && FILM.on && FILM.fade) { c.save(); c.globalAlpha = p; drawPicture(c, L, S.view); c.restore(); }
+  else if (wiping && p > 0) {
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath();
     if (S.orient === 'v') c.rect(vp.x * k, vp.y * k, vp.w * k, vp.h * k * p); else c.rect((vp.x + vp.w * (1 - p)) * k, vp.y * k, vp.w * k * p, vp.h * k);
     c.clip(); c.setTransform(...M); drawPicture(c, L, S.view); c.restore();
@@ -414,7 +429,8 @@ function renderMap(c, vp, k, o = {}) {
   const ov = isOverlay(S.views[S.view]);
   if (S.outlines && s > 0.5) {
     c.lineJoin = 'round';
-    c.lineWidth = (ov ? 1.2 : 1) / s; c.strokeStyle = ov ? 'rgba(5,10,30,.62)' : 'rgba(243,246,255,.24)'; c.stroke(L.all);
+    const fire = L.fields.length && L.fields[0].kind === 'fire';                           // fire perimeters stand out
+    c.lineWidth = (fire ? 2.4 : ov ? 1.2 : 1) / s; c.strokeStyle = fire ? 'rgba(255,214,120,.85)' : ov ? 'rgba(5,10,30,.62)' : 'rgba(243,246,255,.24)'; c.stroke(L.all);
   }
   if (S.hov && S.hov !== S.sel) { c.lineWidth = 1.6 / s; c.strokeStyle = 'rgba(243,246,255,.92)'; c.stroke(S.hov.path); }
   const mark = S.sel || (F.card && F.lock > 0.01 ? F.card.f : null);
@@ -425,7 +441,7 @@ function renderMap(c, vp, k, o = {}) {
     c.globalAlpha = 1;
   }
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (wiping) scanLine(c, vp, k, p, o.u || 1);
+  if (wiping && !(FILM.on && FILM.fade)) scanLine(c, vp, k, p, o.u || 1);
   if (F.card && F.lock > 0.01 && (S.selStop || F.phase === 'depart')) brackets(c, vp, k, F.card.f, F.card.st, F.card.i, o.u || 1);
   c.restore();
 }
@@ -464,7 +480,8 @@ function brackets(c, vp, k, f, st, idx, u) {
   };
   c.strokeStyle = 'rgba(5,10,30,.55)'; c.lineWidth = 5 * u * k; corners();
   c.strokeStyle = COL.star; c.lineWidth = 2.2 * u * k; corners();
-  const name = cropName(f.model_class), sub = `Field ${idx + 1}`;
+  const shown = F.allowed ? F.allowed.filter(q => q < S.L.stops.length) : null;          // number as the film's card does
+  const name = cropName(f.model_class), sub = `Field ${shown && shown.includes(idx) ? shown.indexOf(idx) + 1 : idx + 1}`;
   c.font = `500 ${Math.round(15 * u * k)}px ${FONT.ui}`; const nw = c.measureText(name).width;
   c.font = `400 ${Math.round(13 * u * k)}px ${FONT.ui}`; const sw = c.measureText(sub).width;
   const th = Math.round(30 * u * k), tw = sw + nw + 36 * u * k;
@@ -482,11 +499,13 @@ function drawSpectrum(c, x, y, w, h, f, u = 1) {
   const lib = S.lib; if (!lib || !f) return;
   c.save();
   const m = { l: 32 * u, r: 6 * u, t: 10 * u, b: 20 * u }, iw = w - m.l - m.r, ih = h - m.t - m.b;
-  const wl = lib.wavelengths, series = [];
+  const wl = lib.wavelengths, series = f.series ? f.series.map(sr => ({ ...sr, dash: sr.dash ? sr.dash.map(d => d * u) : null })) : [];
+  if (!f.series) {
   if (f.agree_spec) series.push({ q: f.agree_spec, c: COL.star, band: true, w: 1.7 });
   if (f.dis_spec) series.push({ q: f.dis_spec, c: COL.flare, band: true, w: 1.7 });
   const lb = lib.crops[f.model_class]; if (lb) series.push({ q: [null, lb.median, null], c: onDark(cropColor(f.model_class)), dash: [5 * u, 3.5 * u], w: 1.6 });
   if (f.vote !== f.model_class && lib.crops[f.vote]) series.push({ q: [null, lib.crops[f.vote].median, null], c: onDark(cropColor(f.vote)), dash: [1.6 * u, 3 * u], w: 1.8 });
+  }
   let ymax = 0; for (const sr of series) for (const arr of sr.q) if (arr) for (const v of arr) if (v != null && v > ymax) ymax = v;
   ymax = Math.max(0.1, ymax * 1.08);
   const X = v => x + m.l + (v - 400) / (2450 - 400) * iw, Y = v => y + m.t + ih - v / ymax * ih;
@@ -512,6 +531,7 @@ function drawSpectrum(c, x, y, w, h, f, u = 1) {
   c.setLineDash([]); c.restore();
 }
 function spectrumKeys(f) {
+  if (f.keys) return f.keys;
   const out = [];
   if (f.agree_spec) out.push([COL.star, 'Agreeing pixels', '']);
   if (f.dis_spec) out.push([COL.flare, 'Disagreeing pixels', '']);
@@ -594,7 +614,7 @@ function showCard(f, st, i) {
   $('#cd-step').textContent = st ? `Field ${i + 1} of ${L.stops.length}` : 'The field you picked';
   const kind = $('#cd-kind'); kind.textContent = st ? (KIND[st.kind] || {}).name || st.kind : ''; kind.hidden = !st;
   $('#cd-name').textContent = cropName(f.model_class);
-  $('#cd-verdict').innerHTML = (ok ? '<span class="pill ok">Called right</span>' : `<span class="pill bad">Called ${esc(cropName(f.vote).toLowerCase())}</span>`) + `<span class="share">${pct(f.vote_share)} of the pixel vote</span>`;
+  $('#cd-verdict').innerHTML = (ok ? '<span class="pill ok">Called right</span>' : `<span class="pill bad">Called ${esc(cropName(f.vote).toLowerCase())}</span>`) + `<span class="share">${pct(f.vote_share)} average probability</span>`;
   const cv = $('#cd-spec'), dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth || 280, h = Math.round(w * 0.5);
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + 'px';
   const c = cv.getContext('2d'); c.scale(dpr, dpr); drawSpectrum(c, 0, 0, w, h, f, 1);
@@ -884,6 +904,7 @@ async function boot() {
   S.lines = lines; S.crops = crops; S.lib = lib; S.ca = ca; buildViews(views);
   await Promise.all(lines.map(l => getJSON(`data/${l.line_id}/view.json`).then(v => { S.metas[l.line_id] = v; }).catch(() => {})));
   S.lines = lines.filter(l => S.metas[l.line_id]);   // only the flight lines whose data is here (a fresh clone carries one)
+  S.filmLines = await getJSON('data/film_lines.json').catch(() => []);   // lines made for films only (17_film_layers.py)
   await loadFonts();
 }
 let last = 0;
@@ -918,8 +939,8 @@ function filmLayout() {
 /* the key for a view, drawn once per view: name, formula, ramp or classes, and the band ruler */
 function filmLegend(id) {
   const v = S.views[id], L = S.L, u = FILM.u, w = Math.round(372 * u), pad = 18 * u;
-  const crops = v.kind === 'crop' ? (v.id === 'label' ? L.meta.crops : [...new Set(L.fields.map(f => f.vote).concat(L.meta.crops))].filter(Boolean).sort()) : [];
-  const rows = Math.ceil(crops.length / 2), ruler = BANDS[id] ? 64 : 0;
+  const crops = v.kind === 'crop' ? (v.crops || (v.id === 'label' ? L.meta.crops : [...new Set(L.fields.map(f => f.vote).concat(L.meta.crops))].filter(Boolean).sort())) : [];
+  const rid = rulerOf(v), rows = Math.ceil(crops.length / 2), ruler = rid ? 64 : 0;
   const body = v.kind === 'index' || v.kind === 'deviation' ? 48 + (v.mask ? 24 : 0) : v.kind === 'crop' ? 10 + rows * 25 : v.kind === 'agree' ? 60 : 0;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = Math.round((80 + body + ruler + 8) * u);
   const c = cv.getContext('2d'); c.textBaseline = 'alphabetic';
@@ -955,22 +976,114 @@ function filmLegend(id) {
     y += 10 * u + rows * 25 * u;
   } else if (v.kind === 'agree') {
     c.font = `400 ${Math.round(15 * u)}px ${FONT.ui}`;
-    [['#d7dde2', 'Agrees with the map'], ['#d62728', 'Disagrees']].forEach(([col, t], i) => {
+    const keys = v.keys || [['#d7dde2', 'Agrees with the map'], ['#d62728', 'Disagrees']];
+    let kf = 15 * u; c.font = `400 ${kf}px ${FONT.ui}`;
+    while (kf > 11 * u && Math.max(...keys.map(k => c.measureText(k[1]).width)) > w / 2 - 36 * u) { kf -= 0.5; c.font = `400 ${kf}px ${FONT.ui}`; }
+    keys.forEach(([col, t], i) => {
       const x = pad + i * (w / 2 - 8 * u); roundBox(c, x, y + 3 * u, 12 * u, 12 * u, 3 * u); c.fillStyle = col; c.fill(); c.fillStyle = COL.star; c.fillText(t, x + 20 * u, y + 14 * u);
     });
-    c.fillStyle = COL.nebula; c.font = `400 ${Math.round(13.5 * u)}px ${FONT.ui}`;
-    c.fillText(`${pct(L.meta.pixels_agree)} of pixels agree, ${pct(L.meta.fields_correct)} of fields voted right`, pad, y + 42 * u);
+    const sum = v.summary || `${pct(L.meta.pixels_agree)} of pixels agree, ${pct(L.meta.fields_correct)} of fields voted right`;
+    let sf = 13.5 * u; c.font = `400 ${sf}px ${FONT.ui}`;
+    while (sf > 10 * u && c.measureText(sum).width > w - 2 * pad) { sf -= 0.5; c.font = `400 ${sf}px ${FONT.ui}`; }
+    c.fillStyle = COL.nebula; c.fillText(sum, pad, y + 42 * u);
     y += 60 * u;
   }
-  if (ruler) drawRuler(c, pad, y, w - 2 * pad, 58 * u, id, u);
+  if (ruler) drawRuler(c, pad, y, w - 2 * pad, 58 * u, rid, u);
+  return cv;
+}
+/* the top of a card: which stop this is, and a chip naming its kind */
+function cardHead(c, noun, i, kind, u, pad) {
+  const L = S.L, shown = F.allowed ? F.allowed.filter(k => k < L.stops.length) : null;
+  const step = shown ? (shown.length === 1 ? noun : `${noun} ${shown.indexOf(i) + 1} of ${shown.length}`) : `${noun} ${i + 1} of ${L.stops.length}`;
+  c.font = `400 ${Math.round(16 * u)}px ${FONT.ui}`; c.fillStyle = COL.nebula; c.fillText(step, pad, 40 * u);
+  const sw = c.measureText(step).width;
+  c.font = `500 ${Math.round(13 * u)}px ${FONT.ui}`; const kw = c.measureText(kind).width + 22 * u, kh = 26 * u, kx = pad + sw + 12 * u, ky = 21 * u;
+  roundBox(c, kx, ky, kw, kh, kh / 2); c.fillStyle = 'rgba(255,255,255,.1)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; c.stroke();
+  c.fillStyle = COL.star; c.textBaseline = 'middle'; c.fillText(kind, kx + 11 * u, ky + kh / 2 + 1 * u); c.textBaseline = 'alphabetic';
+}
+/* the rest of a card's left side: a big name, what it is, a coloured verdict, a line of detail and three numbers */
+function cardBody(c, o, u, pad, lw) {
+  let ns = 46 * u; c.font = `400 ${ns}px ${FONT.ui}`;
+  while (ns > 26 * u && c.measureText(o.title).width > lw - pad) { ns -= 1; c.font = `400 ${ns}px ${FONT.ui}`; }
+  c.fillStyle = COL.star; c.fillText(o.title, pad - 2 * u, 90 * u);
+  let ss = 15 * u; c.font = `400 ${ss}px ${FONT.ui}`; while (ss > 11 * u && c.measureText(o.sub).width > lw - pad) { ss -= 0.5; c.font = `400 ${ss}px ${FONT.ui}`; }
+  c.fillStyle = COL.nebula; c.fillText(o.sub, pad, 115 * u);
+  c.beginPath(); c.arc(pad + 6 * u, 149 * u, 6 * u, 0, 6.2832); c.fillStyle = o.col; c.fill();
+  let vs = 22 * u; c.font = `500 ${vs}px ${FONT.ui}`; while (vs > 14 * u && c.measureText(o.verdict).width > lw - pad - 24 * u) { vs -= 0.5; c.font = `500 ${vs}px ${FONT.ui}`; }
+  c.fillStyle = o.col; c.fillText(o.verdict, pad + 22 * u, 157 * u);
+  let ds = 16 * u; c.font = `400 ${ds}px ${FONT.ui}`; while (ds > 11 * u && c.measureText(o.detail).width > lw - pad) { ds -= 0.5; c.font = `400 ${ds}px ${FONT.ui}`; }
+  c.fillStyle = COL.nebula; c.fillText(o.detail, pad, 185 * u);
+  let fs = 15 * u; const rowW = () => { c.font = `400 ${fs}px ${FONT.ui}`; return o.stats.reduce((a, [vv, kk]) => a + c.measureText(vv + ' ' + kk).width + 22 * u, 0); };
+  while (fs > 11 * u && rowW() > lw - pad) fs -= 0.5;
+  let x = pad; c.font = `400 ${fs}px ${FONT.ui}`;
+  for (const [vv, kk] of o.stats) {
+    c.fillStyle = COL.star; c.fillText(vv, x, 224 * u); x += c.measureText(vv + ' ').width;
+    c.fillStyle = COL.nebula; c.fillText(kk, x, 224 * u); x += c.measureText(kk).width + 22 * u;
+  }
+}
+/* a card's spectra, right of the text, with their key underneath */
+function cardSpectra(c, f, u, W, H, pad, lw) {
+  const sx = lw + 8 * u, sw2 = W - sx - pad;
+  drawSpectrum(c, sx, 12 * u, sw2, H - 50 * u, f, u);
+  const keys = spectrumKeys(f); let ks = 13 * u;
+  const keysW = () => { c.font = `400 ${ks}px ${FONT.ui}`; return keys.reduce((a, k2) => a + c.measureText(k2[1]).width + 40 * u, 0); };
+  while (ks > 9.5 * u && keysW() > sw2 - 30 * u) ks -= 0.5;
+  let kx2 = sx + 32 * u; const ky2 = H - 16 * u;
+  for (const [col, t, d] of keys) {
+    c.strokeStyle = col; c.lineWidth = 2 * u; c.lineCap = 'round'; c.setLineDash(d === 'dashed' ? [5 * u, 3.5 * u] : d === 'dotted' ? [1.6 * u, 3 * u] : []);
+    c.beginPath(); c.moveTo(kx2, ky2 - 5 * u); c.lineTo(kx2 + 18 * u, ky2 - 5 * u); c.stroke(); c.setLineDash([]);
+    c.fillStyle = COL.nebula; c.fillText(t, kx2 + 24 * u, ky2); kx2 += c.measureText(t).width + 40 * u;
+  }
+}
+const GOLD = '#ffc857';
+/* a field whose crop changed between two flights: both years' crop maps, the model's call and both spectra */
+function filmCardChange(f, st, i) {
+  const u = FILM.u, b = FILM.lay.card, W = b.w, H = b.h, pad = 22 * u, lw = W * 0.4, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); c.textBaseline = 'alphabetic';
+  cardHead(c, 'Field', i, 'Changed crop', u, pad);
+  const ok = st.vote22 === st.crop22, nd = v => v == null ? '–' : v.toFixed(2);
+  cardBody(c, {
+    title: cropName(st.crop18), sub: `on the ${st.year18} crop map`, col: GOLD, verdict: `${cropName(st.crop22)} in ${st.year22}`,
+    detail: `Model in ${st.year22}: ${ok ? 'called right' : 'called ' + cropName(st.vote22).toLowerCase()}, ${pct(st.share22)} average probability`,
+    stats: [[nd(st.ndvi18), `NDVI ${st.year18}`], [nd(st.ndvi22), `NDVI ${st.year22}`], [pct(st.agree22), 'agreeing']],
+  }, u, pad, lw);
+  cardSpectra(c, {
+    series: [{ q: [null, st.spec18, null], c: COL.nebula, dash: [5, 3.5], w: 1.7 }, { q: [null, st.spec22, null], c: GOLD, w: 2 }],
+    keys: [[COL.nebula, `This field, ${fmtDate(st.date18)}`, 'dashed'], [GOLD, `This field, ${fmtDate(st.date22)}`, '']],
+  }, u, W, H, pad, lw);
+  return cv;
+}
+/* a fire scar between or before two flights: when it burned, how the burn ratio changed and the spectra before and after */
+function filmCardFire(f, st, i) {
+  const u = FILM.u, b = FILM.lay.card, W = b.w, H = b.h, pad = 22 * u, lw = W * 0.4, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); c.textBaseline = 'alphabetic';
+  cardHead(c, 'Fire scar', i, f.between ? 'Burned between the flights' : 'Burned before both flights', u, pad);
+  const d = f.dnbr_med, grew = !f.between && d <= -0.03;
+  const col = f.between ? COL.flare : grew ? COL.leaf : COL.select;
+  const verdict = f.between ? `Burn ratio fell ${d.toFixed(2)}` : grew ? `Burn ratio rose ${(-d).toFixed(2)} as plants grew back` : `Burn ratio about the same (${d >= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)})`;
+  const mb = Math.round(Math.abs(f.months_before)), ma = Math.round(f.months_after);
+  cardBody(c, {
+    title: f.name, sub: `Started ${fmtDate(f.started, true)}, ${num(f.acres)} acres mapped`, col, verdict,   // CAL FIRE's perimeter, not the incident report
+    detail: f.between ? `Flown ${mb} months before it started and ${ma} months after` : `Flown ${mb} and ${ma} months after it started`,
+    stats: [f.between ? [pct(f.burned), 'burned'] : [pct(f.regrowth), 'growing back'],
+            [`${f.ndvi_before.toFixed(2)} → ${f.ndvi_after.toFixed(2)}`, 'NDVI'], [`${f.km2_in_view}`, 'km² in view']],
+  }, u, pad, lw);
+  const after = f.between ? COL.flare : COL.leaf;
+  cardSpectra(c, {
+    series: [{ q: [null, f.spec_before, null], c: COL.nebula, dash: [5, 3.5], w: 1.7 }, { q: [null, f.spec_after, null], c: after, w: 2 }],
+    keys: [[COL.nebula, (f.between ? 'Before, ' : '') + fmtDate(f.date_before), 'dashed'], [after, (f.between ? 'After, ' : '') + fmtDate(f.date_after), '']],
+  }, u, W, H, pad, lw);
   return cv;
 }
 /* the field card in a film: what the crop map says, what the model called it, and the spectra */
 function filmCard(f, st, i) {
+  if (st.kind === 'change') return filmCardChange(f, st, i);
+  if (st.kind === 'fire') return filmCardFire(f, st, i);
   const u = FILM.u, b = FILM.lay.card, W = b.w, H = b.h, pad = 22 * u, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d'), L = S.L, ok = f.vote === f.model_class, lw = W * 0.4;
   c.textBaseline = 'alphabetic';
-  const step = `Field ${i + 1} of ${L.stops.length}`, kind = (KIND[st.kind] || {}).name || st.kind;
+  const shown = F.allowed ? F.allowed.filter(k => k < L.stops.length) : null;          // a film counts only the stops it makes
+  const step = shown ? `Field ${shown.indexOf(i) + 1} of ${shown.length}` : `Field ${i + 1} of ${L.stops.length}`, kind = (KIND[st.kind] || {}).name || st.kind;
   c.font = `400 ${Math.round(16 * u)}px ${FONT.ui}`; c.fillStyle = COL.nebula; c.fillText(step, pad, 40 * u);
   const sw = c.measureText(step).width;
   c.font = `500 ${Math.round(13 * u)}px ${FONT.ui}`; const kw = c.measureText(kind).width + 22 * u, kh = 26 * u, kx = pad + sw + 12 * u, ky = 21 * u;
@@ -984,7 +1097,7 @@ function filmCard(f, st, i) {
   c.beginPath(); c.arc(pad + 6 * u, 149 * u, 6 * u, 0, 6.2832); c.fillStyle = vcol; c.fill();
   let vs = 22 * u; c.font = `500 ${vs}px ${FONT.ui}`; while (vs > 15 * u && c.measureText(vt).width > lw - pad - 24 * u) { vs -= 0.5; c.font = `500 ${vs}px ${FONT.ui}`; }
   c.fillStyle = vcol; c.fillText(vt, pad + 22 * u, 157 * u);
-  c.font = `400 ${Math.round(16 * u)}px ${FONT.ui}`; c.fillStyle = COL.nebula; c.fillText(`${pct(f.vote_share)} of the pixel vote, ${modelName(L)}`, pad, 185 * u);
+  c.font = `400 ${Math.round(16 * u)}px ${FONT.ui}`; c.fillStyle = COL.nebula; c.fillText(`${pct(f.vote_share)} average probability, ${modelName(L)}`, pad, 185 * u);
   let x = pad; c.font = `400 ${Math.round(15 * u)}px ${FONT.ui}`;
   for (const [vv, kk] of [[num(f.n_px), 'pixels'], [pct(f.frac_agree), 'agreeing'], [f.ndvi_med == null ? '–' : f.ndvi_med.toFixed(2), 'NDVI']]) {
     c.fillStyle = COL.star; c.fillText(vv, x, 224 * u); x += c.measureText(vv + ' ').width;
@@ -1013,7 +1126,7 @@ function filmFooterStatic() {
   let ts = Math.round(60 * u); c.font = `300 ${ts}px ${FONT.ui}`;
   while (ts > 30 * u && c.measureText(FILM.title).width > tw) { ts--; c.font = `300 ${ts}px ${FONT.ui}`; }
   c.fillStyle = COL.star; c.fillText(FILM.title, x - ts * 0.02, 100 * u);
-  const src = `NASA/JPL-Caltech AVIRIS-NG; California DWR i15 crop map ${L.meta.date.slice(0, 4)} (Land IQ)`;
+  const src = FILM.source || `NASA/JPL-Caltech AVIRIS-NG; California DWR i15 crop map ${L.meta.date.slice(0, 4)} (Land IQ)`;
   let cs = 15 * u; c.font = `400 ${cs}px ${FONT.ui}`; while (cs > 10 * u && c.measureText(src).width > tw) { cs -= 0.5; c.font = `400 ${cs}px ${FONT.ui}`; }
   c.fillStyle = COL.nebula; c.fillText(src, x, f.h - 22 * u);
   const ly = lay.pad, wx = lay.wx - f.x, lx = lay.lx - f.x, Lb = lay.L;
@@ -1035,10 +1148,10 @@ function filmLiveFooter(c) {
   const lay = FILM.lay, u = lay.u, f = lay.foot, L = S.L, [lat, lon] = latLon(S.cam.x, S.cam.y), x = f.x + lay.pad;
   c.save(); c.textBaseline = 'alphabetic'; c.textAlign = 'left';
   c.font = `400 ${Math.round(19 * u)}px ${FONT.ui}`; c.fillStyle = COL.nebula;
-  const when = `${fmtDate(L.meta.date, true)}, ${(L.view.time_utc || '').slice(0, 5)} UTC`; c.fillText(when, x, f.y + 140 * u);
-  c.fillStyle = COL.star; fillTab(c, llText(lat, lon), x + c.measureText(when).width + 24 * u, f.y + 140 * u);
   const v = S.views[S.prevView && S.wipe < 0.5 ? S.prevView : S.view];
-  const meta = [['View', v.name], ['Pixel', L.pxm.toFixed(1) + ' m'], ['Bands', '425'], ['Fields', num(L.meta.n_fields)]];
+  const when = `${fmtDate(v.date || L.meta.date, true)}, ${(v.time_utc || L.view.time_utc || '').slice(0, 5)} UTC`; c.fillText(when, x, f.y + 140 * u);
+  c.fillStyle = COL.star; fillTab(c, llText(lat, lon), x + c.measureText(when).width + 24 * u, f.y + 140 * u);
+  const meta = [['View', v.name], ['Pixel', L.pxm.toFixed(1) + ' m'], ['Bands', '425'], [L.meta.count_label || 'Fields', num(L.meta.n_fields)]];
   let ms = 17 * u;
   const width = s => { let w = 0; for (const [a, b] of meta) { c.font = `400 ${s}px ${FONT.ui}`; w += c.measureText(a + ' ').width; c.font = `500 ${s}px ${FONT.ui}`; w += c.measureText(b).width + 24 * u; } return w; };
   while (ms > 12 * u && width(ms) > lay.textW) ms -= 0.5;
@@ -1080,8 +1193,91 @@ function filmEndCard(c, a, t) {
   y += 64 * u; fit(info.credit, Math.round(18 * u), 11, 400); c.fillStyle = COL.dust; c.fillText(info.credit, cx, y);
   c.restore();
 }
+/* the running score: fields the plane has passed so far, called right and wrong */
+function filmScore(c, a = 1) {
+  const lay = FILM.lay, u = lay.u, ch = lay.chip, x = ch.x, y = ch.y + ch.h + 12 * u, w = ch.w, h = 112 * u, pad = 18 * u;
+  let n = 0, r = 0;
+  for (const s of FILM.score) { if (s.x < FILM.x0) continue; if (s.x > S.cam.x) break; n++; if (s.ok) r++; }
+  c.save(); c.globalAlpha = a;
+  glassRect(c, x, y, w, h, 22 * u, { tint: 'rgba(12,18,44,.55)', blur: 18 * u });
+  c.save(); c.textBaseline = 'alphabetic';
+  c.font = `400 ${Math.round(15 * u)}px ${FONT.ui}`; c.fillStyle = COL.nebula; c.textAlign = 'left'; c.fillText(FILM.scoreTitle || 'Fields flown over', x + pad, y + 30 * u);
+  c.font = `500 ${Math.round(17 * u)}px ${FONT.ui}`; c.fillStyle = COL.star; c.textAlign = 'right'; fillTab(c, num(n), x + w - pad, y + 30 * u);
+  const row = (col, value, word, bx) => {
+    c.beginPath(); c.arc(bx + 6 * u, y + 57 * u, 6 * u, 0, 6.2832); c.fillStyle = col; c.fill();
+    c.textAlign = 'left'; c.font = `500 ${Math.round(24 * u)}px ${FONT.ui}`; c.fillStyle = COL.star; const vw = fillTab(c, num(value), bx + 20 * u, y + 66 * u);
+    c.font = `400 ${Math.round(16 * u)}px ${FONT.ui}`; c.fillStyle = COL.nebula; c.fillText(word, bx + 26 * u + vw, y + 66 * u);
+  };
+  row(COL.leaf, r, 'right', x + pad); row(COL.flare, n - r, 'wrong', x + w / 2 + 4 * u);
+  const bw = w - 2 * pad, by = y + 84 * u, bh = 6 * u;
+  roundBox(c, x + pad, by, bw, bh, bh / 2); c.fillStyle = 'rgba(255,255,255,.12)'; c.fill();
+  if (n) {
+    c.save(); roundBox(c, x + pad, by, bw, bh, bh / 2); c.clip();
+    c.fillStyle = COL.leaf; c.fillRect(x + pad, by, bw * r / n, bh);
+    c.fillStyle = COL.flare; c.fillRect(x + pad + bw * r / n, by, bw * (n - r) / n, bh);
+    c.restore();
+  }
+  c.restore(); c.restore();
+}
+/* the time-lapse's calendar: every flight date, the one on screen, and the patch's mean value up to it */
+function filmTimeline(c, t) {
+  const tl = FILM.timeline, lay = FILM.lay, u = lay.u, x = lay.m, w = FILM.W - 2 * lay.m, h = FILM.tlH, y = lay.foot.y - 16 * u - h, pad = 22 * u;
+  const v = S.views[S.prevView && S.wipe < 0.5 ? S.prevView : S.view], cur = v.date || S.L.meta.date, water = v.id.startsWith('water');   // as the footer: the new date once its picture is half in
+  const vals = water ? tl.water : tl.ndvi, col = water ? COL.ion : COL.leaf, label = water ? 'Mean leaf water' : 'Mean NDVI';
+  const day = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+  const ds = tl.dates.map(day), d0 = Math.min(...ds) - 10, d1 = Math.max(...ds) + 10;
+  let k = tl.dates.indexOf(cur); if (k < 0) k = 0;
+  glassRect(c, x, y, w, h, 24 * u, { tint: 'rgba(12,18,44,.55)', blur: 20 * u });
+  c.save(); c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  c.font = `400 ${Math.round(15 * u)}px ${FONT.ui}`; c.fillStyle = COL.nebula; c.fillText(`Flight ${k + 1} of ${tl.dates.length}`, x + pad, y + 36 * u);
+  c.font = `400 ${Math.round(30 * u)}px ${FONT.ui}`; c.fillStyle = COL.star; c.fillText(fmtDate(cur, true), x + pad, y + 76 * u);
+  c.font = `400 ${Math.round(16 * u)}px ${FONT.ui}`; c.fillStyle = COL.nebula; c.fillText(label, x + pad, y + 112 * u);
+  const lw2 = c.measureText(label + ' ').width; c.font = `500 ${Math.round(16 * u)}px ${FONT.ui}`; c.fillStyle = col; fillTab(c, vals[k].toFixed(2), x + pad + lw2, y + 112 * u);
+  const px0 = x + 300 * u, px1 = x + w - pad, py0 = y + 22 * u, py1 = y + h - 40 * u;
+  const X = d => px0 + (d - d0) / (d1 - d0) * (px1 - px0);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const padv = (hi - lo) * 0.18 + 0.02; lo -= padv; hi += padv;
+  const Y = val => py1 - (val - lo) / (hi - lo) * (py1 - py0);
+  c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(px0, py1, px1 - px0, Math.max(1, u));
+  c.font = `400 ${Math.round(12.5 * u)}px ${FONT.ui}`; c.textAlign = 'center';
+  const y0 = +tl.dates[0].slice(0, 4);
+  for (let m = 0; m < 24; m++) {
+    const dd = Date.UTC(y0, m, 1) / 864e5; if (dd < d0 || dd > d1) continue;
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(X(dd), py0, Math.max(1, u), py1 - py0);
+    const nx = Date.UTC(y0, m + 1, 1) / 864e5, mid = (Math.max(dd, d0) + Math.min(nx, d1)) / 2;
+    if (Math.min(nx, d1) - Math.max(dd, d0) > 14) { c.fillStyle = COL.dust; c.fillText(MON[m % 12], X(mid), py1 + 22 * u); }
+  }
+  c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = col; c.lineWidth = 2.4 * u; c.beginPath();
+  for (let j = 0; j <= k; j++) { const px = X(ds[j]), py = Y(vals[j]); j ? c.lineTo(px, py) : c.moveTo(px, py); }
+  c.stroke();
+  for (let j = 0; j < ds.length; j++) {
+    c.beginPath(); c.arc(X(ds[j]), j <= k ? Y(vals[j]) : py1, (j === k ? 6 : j < k ? 3.6 : 3) * u, 0, 6.2832);
+    if (j <= k) { c.fillStyle = col; c.fill(); } else { c.strokeStyle = 'rgba(243,246,255,.5)'; c.lineWidth = 1.4 * u; c.stroke(); }
+  }
+  c.beginPath(); c.arc(X(ds[k]), Y(vals[k]), 10 * u, 0, 6.2832); c.strokeStyle = 'rgba(243,246,255,.7)'; c.lineWidth = 1.5 * u; c.stroke();
+  c.restore();
+}
+/* captions: one line of plain words above the footer while the plane cruises; they give way to the field card */
+function filmCaption(c, t) {
+  let cur = null, next = null;
+  for (const q of FILM.captions) { if (q[0] <= t) cur = q; else { next = q; break; } }
+  if (!cur || !cur[1]) return;
+  const lay = FILM.lay, u = lay.u, card = F.card && F.lock > 0 ? smooth(clamp(F.lock / 0.5, 0, 1)) : 0;
+  const a = smooth(clamp((t - cur[0]) / 0.5, 0, 1)) * (next ? smooth(clamp((next[0] - t) / 0.5, 0, 1)) : 1) * (1 - card);
+  if (a <= 0.01) return;
+  const maxW = FILM.W - 2 * lay.m - 48 * u; let fs = 24 * u;
+  c.save(); c.font = `400 ${fs}px ${FONT.ui}`;
+  while (fs > 15 * u && c.measureText(cur[1]).width > maxW) { fs -= 0.5; c.font = `400 ${fs}px ${FONT.ui}`; }
+  const ph = 58 * u, pw = c.measureText(cur[1]).width + 48 * u, x = (FILM.W - pw) / 2, y = lay.foot.y - 16 * u - ph - (FILM.timeline ? FILM.tlH + 16 * u : 0);
+  c.globalAlpha = a; glassRect(c, x, y, pw, ph, ph / 2, { tint: 'rgba(12,18,44,.55)', blur: 18 * u });
+  c.fillStyle = COL.star; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(cur[1], FILM.W / 2, y + ph / 2 + 1 * u);
+  c.restore();
+}
 /* Set up a film: o = { line, W, H, fps, seconds, speed (m/s), zoom, start (0-1 along the line), cues: [[t, view], ...],
-   stops: [stop numbers, from 0] or 'none', hold (s), endCard (s), title } */
+   stops: [stop numbers, from 0] or 'none', hold (s), endCard (s), title, score (true: count fields called right),
+   captions: [[t, text], ...] (text '' clears), end: { title, where, meta, meta2, credit },
+   and for films that compare dates (17_film_layers.py): names: { view: name }, stopSet, score: '<year>' with
+   scoreAt (s) and scoreTitle, band: '<year>' (frame the ground both years cover), transition: 'fade', wipe (s),
+   timeline: true, source (the footer's credit line) } */
 async function filmSetup(o) {
   await booted;
   FILM.on = true; document.body.classList.add('film');
@@ -1095,7 +1291,17 @@ async function filmSetup(o) {
   S.stopsOn = o.stops !== 'none'; S.autoView = o.autoView !== false; S.outlines = o.outlines !== false;
   S.userView = (o.cues && o.cues[0] && o.cues[0][1]) || 'true'; S.view = S.userView;
   const L = await loadLine(o.line); S.L = L;
-  const ids = new Set(['true', ...(o.cues || []).map(q => q[1]), ...L.stops.map(s => (KIND[s.kind] || {}).view).filter(Boolean)]);
+  for (const [id, nm] of Object.entries(o.names || {})) if (S.views[id]) S.views[id] = { ...S.views[id], name: nm };
+  if (o.stopSet) {                                                                          // another set of stops, e.g. fields that changed crop
+    L.stops = ((L.view.stop_sets || {})[o.stopSet] || []).filter(s => L.byId.has(s.fidx)).map(s => ({ ...s })).sort((a, b) => a.x - b.x);
+    for (const s of L.stops) { const b = L.byId.get(s.fidx).bb; s.cx = (b[0] + b[2]) / 2; s.cy = (b[1] + b[3]) / 2; }
+  }
+  if (o.band) {                                                                            // frame the ground both years cover
+    const pb = (L.view.pairs || {})[o.band];
+    if (pb && pb.band) { const { path, ...b } = pb.band; L.band = { ...L.band, ...b }; L.bandPath = path || null; }
+  }
+  const ids = new Set(['true', ...(o.cues || []).map(q => q[1]), ...L.stops.map(s => s.view || (KIND[s.kind] || {}).view).filter(Boolean)]);
+  for (const id of [...ids]) if (S.views[id] && S.views[id].base) ids.add(S.views[id].base);
   await Promise.all([...ids].map(id => image(L, id)));
   F.allowed = Array.isArray(o.stops) ? o.stops : null;
   restartFlight();
@@ -1110,6 +1316,13 @@ async function filmSetup(o) {
   FILM.end = o.end || { title: FILM.title, where: `${fmtDate(L.meta.date, true)}, ${Math.abs(lat).toFixed(2)}° N ${Math.abs(lon).toFixed(2)}° W`,
     meta: `425-band spectra at ${L.pxm.toFixed(1)} m, ${num(L.meta.n_fields)} mapped fields`, meta2: `${pct(L.meta.fields_correct)} of fields called right by the ${modelName(L)}`,
     credit: 'NASA/JPL-Caltech AVIRIS-NG, California DWR i15 crop map (Land IQ)' };
+  FILM.score = !o.score ? null : typeof o.score === 'string' ? ((L.view.score_sets || {})[o.score] || []).slice().sort((a, b) => a.x - b.x)
+    : L.fields.map(f => ({ x: (f.bb[0] + f.bb[2]) / 2, ok: f.vote === f.model_class })).sort((a, b) => a.x - b.x);
+  FILM.scoreAt = o.scoreAt || 0; FILM.scoreTitle = o.scoreTitle || null;
+  FILM.captions = (o.captions || []).map(q => q.slice()).sort((a, b) => a[0] - b[0]);
+  FILM.fade = o.transition === 'fade'; if (o.wipe) CFG.wipeS = o.wipe;
+  FILM.timeline = o.timeline ? L.view.timeline || null : null; FILM.tlH = Math.round(150 * u);
+  FILM.source = o.source || null;
   FILM.footer = filmFooterStatic(); FILM.legends = {}; FILM.cards = {};
   resizeCanvas();
   return { frames: FILM.frames, W: FILM.W, H: FILM.H, fps: FILM.fps, orient: S.orient, line: L.id, stops: L.stops.length };
@@ -1133,7 +1346,9 @@ function filmFrame(i) {
     if (a > 0) { c.save(); c.globalAlpha = a; glassRect(c, b.x, b.y + dy, b.w, b.h, b.r, { tint: 'rgba(12,18,44,.55)', blur: 20 * u }); c.drawImage(card, b.x, b.y + dy); c.restore(); }
   }
   const lg = FILM.legends[S.view] || (FILM.legends[S.view] = filmLegend(S.view));
-  const wiping = S.prevView && S.wipe < 1, gone = wiping ? smooth(clamp(S.wipe / 0.35, 0, 1)) : 1, la = wiping ? smooth(clamp((S.wipe - 0.45) / 0.4, 0, 1)) : 1;
+  const pv = S.prevView && S.views[S.prevView], cv0 = S.views[S.view];
+  const same = !!pv && pv.name === cv0.name && pv.kind === cv0.kind && pv.formula === cv0.formula;       // dates of one view keep their key
+  const wiping = S.prevView && S.wipe < 1 && !same, gone = wiping ? smooth(clamp(S.wipe / 0.35, 0, 1)) : 1, la = wiping ? smooth(clamp((S.wipe - 0.45) / 0.4, 0, 1)) : 1;
   const panel = (cv, a, dy) => { const x = W - lay.m - cv.width, y = lay.m + dy; c.save(); c.globalAlpha = a; glassRect(c, x, y, cv.width, cv.height, 22 * u, { tint: 'rgba(12,18,44,.55)', blur: 20 * u }); c.drawImage(cv, x, y); c.restore(); };
   if (wiping && gone < 1) panel(FILM.legends[S.prevView] || (FILM.legends[S.prevView] = filmLegend(S.prevView)), 1 - gone, 0);
   if (la > 0) panel(lg, la, (1 - la) * 10 * u);
@@ -1141,6 +1356,9 @@ function filmFrame(i) {
   glassRect(c, ch.x, ch.y, ch.w, ch.h, ch.r, { blur: 16 * u });
   paintNorth(c, ch.x + 30 * u, ch.y + ch.h / 2 + 2 * u, 12 * u, u);
   paintScale(c, ch.x + 62 * u, ch.y + 36 * u, ch.w - 86 * u, u);
+  if (FILM.score && t >= FILM.scoreAt) filmScore(c, smooth(clamp((t - FILM.scoreAt) / 0.6, 0, 1)));
+  if (FILM.timeline) filmTimeline(c, t);
+  if (FILM.captions.length) filmCaption(c, t);
   if (t < 1.2) drawSky(c, W, H, 1 - smooth(t / 1.2), t);                                    // descending from orbit
   if (FILM.frozenAt != null) filmEndCard(c, smooth(clamp((t - FILM.frozenAt) / 0.6, 0, 1)), t);
   return $('#view').toDataURL('image/jpeg', 0.92);

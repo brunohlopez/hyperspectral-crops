@@ -1,0 +1,97 @@
+{
+ "line": "ang20181005t223055",
+ "W": 1080,
+ "H": 1350,
+ "fps": 30,
+ "seconds": 66,
+ "speed": 180,
+ "zoom": 1,
+ "start": 0.0,
+ "band": "2022",
+ "hold": 6.5,
+ "endCard": 3.5,
+ "stopSet": "change_2022",
+ "stops": [
+  3,
+  6
+ ],
+ "score": "2022",
+ "scoreAt": 41.5,
+ "scoreTitle": "2022 fields flown over",
+ "names": {
+  "true": "True color, 2018",
+  "label": "Crop map, 2018"
+ },
+ "cues": [
+  [
+   0,
+   "true"
+  ],
+  [
+   4.5,
+   "true_2022"
+  ],
+  [
+   9.5,
+   "change_2022"
+  ],
+  [
+   28,
+   "label"
+  ],
+  [
+   32.5,
+   "label_2022"
+  ],
+  [
+   37,
+   "pred_2022"
+  ],
+  [
+   41.5,
+   "agree_2022"
+  ]
+ ],
+ "captions": [
+  [
+   0.4,
+   "Fields near Ripon, California, on 5 October 2018"
+  ],
+  [
+   4.6,
+   "The same fields on 17 September 2022"
+  ],
+  [
+   9.6,
+   "Gold: 18 of 64 fields grew a different crop by 2022"
+  ],
+  [
+   28.1,
+   "California's crop map for 2018"
+  ],
+  [
+   32.6,
+   "and for 2022"
+  ],
+  [
+   37.1,
+   "A 1D-CNN trained only on 2018 reads the 2022 spectra"
+  ],
+  [
+   41.6,
+   "It agrees with the 2022 map on 47 of 79 fields"
+  ],
+  [
+   51.0,
+   ""
+  ]
+ ],
+ "source": "NASA/JPL-Caltech AVIRIS-NG; California DWR i15 crop maps 2018 and 2022 (Land IQ)",
+ "end": {
+  "title": "Ripon, San Joaquin County",
+  "where": "5 October 2018 and 17 September 2022, 37.88° N 121.19° W",
+  "meta": "18 of 64 fields mapped both years changed crop",
+  "meta2": "Trained on 2018, the model got 47 of 79 fields right in 2022",
+  "credit": "NASA/JPL-Caltech AVIRIS-NG, California DWR i15 crop maps (Land IQ)"
+ }
+}
