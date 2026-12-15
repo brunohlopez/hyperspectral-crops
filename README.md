@@ -67,7 +67,9 @@ Terminal > Run Task:
 22 check that field outlines line up with each image · 23 retrain without excluded lines and redo every
 result (long) · 24–25 flyover views (a quick test, then every line) · 26–32 the 2022 new-year test and the
 robust CNN · 33 make the robust CNN the main model · 34 check that Python and its libraries load ·
-35 open the flyover.
+35 open the flyover · 36 and 38 download the lines for the films · 37 find AVIRIS-NG lines over burn scars ·
+39 film layers (Ripon 2018 vs 2022, the Cave Fire, the Los Alamos time-lapse) · 40 and 41 the Mosquito Fire
+lines and layers.
 
 Years without a crop map (2017) are labeled from the maps on either side: only perennial fields that are
 the same crop in both (`label_years` in `config.yaml`).
@@ -203,6 +205,30 @@ plums, prunes and apricots.
   clay at 2,200 nm, spectral-shape PCA), with `views.json` holding each view's
   formula, colour ramp and note.
 
+## Films
+
+![Five AVIRIS Flyover films: Merced, Ripon, Los Alamos, the Cave Fire and the Mosquito Fire](docs/films.jpg)
+
+Each film is a plan in `flyover/films/` that `scripts/film_flyover.py` plays through the app and records
+(1080×1350, 30 fps, about 70 s). `scripts/film_probe.py <plan>` prints where the camera is and what it
+shows second by second, for timing captions and view changes.
+
+| Film | Place and dates | What it shows | Plan |
+|---|---|---|---|
+| Walkthrough | Tulare County, 22 Sep 2018 | Ten views of one line, from true color to leaf water and the model's crop | `tulare.json` |
+| Right and wrong | Merced County, 5 Oct 2018 | The robust CNN against the crop map, field by field: 314 of 347 fields right | `merced_right_wrong.json` |
+| Same fields | Ripon, 5 Oct 2018 and 17 Sep 2022 | 18 of 64 fields changed crop; trained on 2018, the model matches 47 of 79 fields in 2022 | `ripon_2018_2022.json` |
+| Time-lapse | Los Alamos, 14 SHIFT flights, 24 Feb to 15 Sep 2022 | Mean NDVI falls from 0.62 to 0.19 as the grass dries; oak crowns stay green, vineyards change little | `los_alamos_timelapse.json` |
+| Burn scars | Santa Barbara front range, 29 Jun 2019 and 31 Jul 2020 | Cave Fire (Nov 2019): burn ratio down 0.23 inside its perimeter; the Thomas Fire scar (Dec 2017) still shows | `cave_fire.json` |
+| Wildfire | Mosquito Fire, 9 Sep 2022, 15:02 PDT | Smoke in true color; shortwave IR at 2430, 1650 and 1250 nm sees through it; 34 ha of pixels glow at 2430 nm | `mosquito_fire.json` |
+
+The layers behind the last four come from `scripts/17_film_layers.py` (`pair`, `burn`, `timelapse` and
+`fire`), which puts other flights onto one picture by nearest pixel, so spectra are never blended. Fire
+perimeters are CAL FIRE's (FRAP), matched to flight lines by `scripts/16_burn_scar_search.py`. A pixel
+counts as glowing when its apparent reflectance at 2430 nm tops 0.5 and climbs from 2060 nm: flames give off
+shortwave infrared of their own, so a reflectance product reads up to 11.8 there. Film-only lines are listed
+in `flyover/data/film_lines.json` and stay out of git like the other flight lines.
+
 ## Caveats
 
 * Flight dates are mostly late summer to fall. Harvested annuals (wheat in
@@ -214,7 +240,9 @@ plums, prunes and apricots.
 * There are no soybeans in the California legend. Corn is grouped with sorghum and Sudan grass (`corn_sorghum_sudan`).
 * A new year depends on the flight: on 2022 the robust CNN gets 73.5% of fields
   on the 4.1 m line but 26.9% on the 2.6 m line (see Results).
-* AVIRIS-3 (2024) and SHIFT (2022) use different file formats and need a reader; not included yet.
+* AVIRIS-3 (2024) and the SHIFT campaign's own netCDF release need a reader; not included yet. The
+  time-lapse uses SHIFT's flights as the AVIRIS-NG L2 collection (ORNL DAAC 2110) carries them, as ENVI files.
 
 Data: AVIRIS-NG L2 reflectance, ORNL DAAC, doi:10.3334/ORNLDAAC/2110.
 Crop maps: California DWR / Land IQ Statewide Crop Mapping.
+Fire perimeters: CAL FIRE FRAP.

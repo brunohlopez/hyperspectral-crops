@@ -811,7 +811,6 @@ def cmd_timelapse(cfg: dict, d_out: Path, lines: list, center: tuple, size_km: t
     import geopandas as gpd
     from affine import Affine
     from pyproj import Transformer
-    from rasterio.features import rasterize  # noqa: F401
     from shapely.geometry import Polygon
     t0 = time.time()
     hdrs = hdr_index(cfg)
