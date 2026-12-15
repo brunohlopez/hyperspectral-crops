@@ -1,0 +1,106 @@
+{
+ "line": "fire_mosquito",
+ "W": 1080,
+ "H": 1350,
+ "fps": 30,
+ "seconds": 70,
+ "speed": 450,
+ "zoom": 1,
+ "start": 0.0,
+ "hold": 8,
+ "endCard": 3.5,
+ "stops": [
+  1,
+  2
+ ],
+ "autoView": false,
+ "source": "NASA/JPL-Caltech AVIRIS-NG; CAL FIRE FRAP fire perimeter",
+ "title": "Placer and El Dorado counties, California",
+ "cues": [
+  [
+   0,
+   "true_fire"
+  ],
+  [
+   8.5,
+   "swir_fire"
+  ],
+  [
+   12.0,
+   "fire_front"
+  ],
+  [
+   20.0,
+   "swir_fire"
+  ],
+  [
+   35.0,
+   "true_fire"
+  ],
+  [
+   44.0,
+   "fire_front"
+  ],
+  [
+   52.0,
+   "swir_fire"
+  ]
+ ],
+ "captions": [
+  [
+   0.4,
+   "The Mosquito Fire on 9 September 2022, three days after it started"
+  ],
+  [
+   4.6,
+   "From the plane, smoke hides almost everything"
+  ],
+  [
+   8.6,
+   "In shortwave infrared the smoke clears and the fire glows"
+  ],
+  [
+   11.8,
+   ""
+  ],
+  [
+   20.2,
+   "Gold: the fire's edge when it was contained in October"
+  ],
+  [
+   25.6,
+   "Live forest shows blue-green; bare, dry or burned ground yellow"
+  ],
+  [
+   32.0,
+   ""
+  ],
+  [
+   35.1,
+   "Back in true color: the smoke column over the main front"
+  ],
+  [
+   40.5,
+   ""
+  ],
+  [
+   54.2,
+   "In shortwave infrared the main front glows through the smoke"
+  ],
+  [
+   60.5,
+   "Past the front, the thickest smoke still shows as a blue haze"
+  ],
+  [
+   66.0,
+   ""
+  ]
+ ],
+ "end": {
+  "title": "The Mosquito Fire, from above",
+  "where": "9 September 2022 at 15:02 PDT, 39.00° N 120.66° W",
+  "meta": "34 ha glowing through the smoke, most of it in three fronts",
+  "meta2": "It went on to burn 76,771 acres by 22 October (CAL FIRE's mapped perimeter)",
+  "credit": "NASA/JPL-Caltech AVIRIS-NG, CAL FIRE FRAP fire perimeter"
+ }
+}

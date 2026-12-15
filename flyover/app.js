@@ -27,6 +27,7 @@ const KIND = {
   patch: { name: 'Patch inside a field', view: 'deviation' },
   change: { name: 'Changed crop', view: null },                 // films comparing years (17_film_layers.py)
   fire: { name: 'Burn scar', view: 'dnbr' },
+  front: { name: 'Fire front', view: 'fire_front' },
 };
 const NICE = {
   onions_garlic: 'Onions and garlic', corn_sorghum_sudan: 'Corn, sorghum, sudan', melons_squash_cucumbers: 'Melons and squash',
@@ -43,6 +44,7 @@ const BANDS = {
   ndvi: { at: [670, 800] }, ndre: { at: [720, 790] }, rep: { span: [680, 760] }, water: { at: [860, 1240] }, pri: { at: [531, 570] },
   residue: { at: [2030, 2100, 2210] }, clay: { at: [2120, 2205, 2250] }, pca: { all: true }, pred: { all: true }, agree: { all: true },
   deviation: { all: true }, nbr: { at: [860, 2200] },
+  swirfire: { rgb: [2430, 1650, 1250] }, fire: { at: [2060, 2430] },                   // film 5 (17_film_layers.py fire)
 };
 const S2 = [[443, 20], [490, 65], [560, 35], [665, 30], [705, 15], [740, 15], [783, 20], [842, 115], [865, 20], [945, 20], [1375, 30], [1610, 90], [2190, 180]];
 const GAPS = [[1335, 1460], [1785, 1965]];                                                   // water vapour: no usable bands
@@ -196,7 +198,7 @@ async function loadLine(id) {
   for (const f of fields) {
     const p = new Path2D(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const r of f.rings || []) { r.forEach(([x, y], j) => { j ? p.lineTo(x, y) : p.moveTo(x, y); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }); p.closePath(); }
-    f.path = p; f.bb = [x0, y0, x1, y1]; L.all.addPath(p);
+    f.path = p; f.bb = [x0, y0, x1, y1]; if (f.kind !== 'front') L.all.addPath(p);   // a fire front is shown by its glow, not outlined
   }
   L.byId = new Map(fields.map(f => [f.fidx, f]));
   L.stops = stops.filter(s => L.byId.has(s.fidx)).sort((a, b) => a.x - b.x);
@@ -429,11 +431,12 @@ function renderMap(c, vp, k, o = {}) {
   const ov = isOverlay(S.views[S.view]);
   if (S.outlines && s > 0.5) {
     c.lineJoin = 'round';
-    const fire = L.fields.length && L.fields[0].kind === 'fire';                           // fire perimeters stand out
+    const fire = L.fields.some(f => f.kind === 'fire');                                     // fire perimeters stand out
     c.lineWidth = (fire ? 2.4 : ov ? 1.2 : 1) / s; c.strokeStyle = fire ? 'rgba(255,214,120,.85)' : ov ? 'rgba(5,10,30,.62)' : 'rgba(243,246,255,.24)'; c.stroke(L.all);
   }
   if (S.hov && S.hov !== S.sel) { c.lineWidth = 1.6 / s; c.strokeStyle = 'rgba(243,246,255,.92)'; c.stroke(S.hov.path); }
-  const mark = S.sel || (F.card && F.lock > 0.01 ? F.card.f : null);
+  let mark = S.sel || (F.card && F.lock > 0.01 ? F.card.f : null);
+  if (mark && mark.kind === 'front') mark = null;                                         // a fire front shows by its glow
   if (mark) {
     c.globalAlpha = S.sel ? 1 : F.lock;
     c.lineWidth = 4.5 / s; c.strokeStyle = 'rgba(5,10,30,.55)'; c.stroke(mark.path);
@@ -481,7 +484,8 @@ function brackets(c, vp, k, f, st, idx, u) {
   c.strokeStyle = 'rgba(5,10,30,.55)'; c.lineWidth = 5 * u * k; corners();
   c.strokeStyle = COL.star; c.lineWidth = 2.2 * u * k; corners();
   const shown = F.allowed ? F.allowed.filter(q => q < S.L.stops.length) : null;          // number as the film's card does
-  const name = cropName(f.model_class), sub = `Field ${shown && shown.includes(idx) ? shown.indexOf(idx) + 1 : idx + 1}`;
+  const noun = f.kind === 'front' ? 'Front' : f.kind === 'fire' ? 'Scar' : 'Field';
+  const name = f.kind === 'front' ? `${f.hot_ha.toFixed(1)} ha glowing` : f.kind === 'fire' ? f.name : cropName(f.model_class), sub = `${noun} ${shown && shown.includes(idx) ? shown.indexOf(idx) + 1 : idx + 1}`;
   c.font = `500 ${Math.round(15 * u * k)}px ${FONT.ui}`; const nw = c.measureText(name).width;
   c.font = `400 ${Math.round(13 * u * k)}px ${FONT.ui}`; const sw = c.measureText(sub).width;
   const th = Math.round(30 * u * k), tw = sw + nw + 36 * u * k;
@@ -511,7 +515,7 @@ function drawSpectrum(c, x, y, w, h, f, u = 1) {
   const X = v => x + m.l + (v - 400) / (2450 - 400) * iw, Y = v => y + m.t + ih - v / ymax * ih;
   c.font = `400 ${10 * u}px ${FONT.ui}`; c.textBaseline = 'middle'; c.textAlign = 'center';
   for (const [a, b] of GAPS) { c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(X(a), y + m.t, X(b) - X(a), ih); c.fillStyle = COL.dust; c.fillText('H₂O', (X(a) + X(b)) / 2, y + m.t + 7 * u); }
-  const yt = ymax > 0.45 ? [0, 0.2, 0.4, 0.6] : ymax > 0.22 ? [0, 0.1, 0.2, 0.3, 0.4] : [0, 0.05, 0.1, 0.15, 0.2];
+  const yt = ymax > 2.4 ? [0, 1, 2, 3, 4, 5, 6] : ymax > 1.2 ? [0, 0.5, 1, 1.5, 2] : ymax > 0.7 ? [0, 0.2, 0.4, 0.6, 0.8, 1] : ymax > 0.45 ? [0, 0.2, 0.4, 0.6] : ymax > 0.22 ? [0, 0.1, 0.2, 0.3, 0.4] : [0, 0.05, 0.1, 0.15, 0.2];
   c.textAlign = 'right'; c.font = `400 ${10.5 * u}px ${FONT.ui}`;
   for (const v of yt.filter(v => v <= ymax)) {
     c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x + m.l, Math.round(Y(v)), iw, Math.max(1, u));
@@ -1075,10 +1079,28 @@ function filmCardFire(f, st, i) {
   }, u, W, H, pad, lw);
   return cv;
 }
+/* a fire front seen as it burned: how much glowed and how brightly, and its spectrum beside the forest's */
+function filmCardFront(f, st, i) {
+  const u = FILM.u, b = FILM.lay.card, W = b.w, H = b.h, pad = 22 * u, lw = W * 0.4, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); c.textBaseline = 'alphabetic';
+  cardHead(c, 'Fire front', i, `Burning at ${f.time_local} ${f.tz}`, u, pad);
+  cardBody(c, {
+    title: f.name, sub: `Started ${fmtDate(f.started, true)}, ${f.days_in} days before the flight`, col: COL.flare,
+    verdict: `${f.hot_ha.toFixed(1)} ha glowing through the smoke`,
+    detail: `Apparent reflectance up to ${f.peak_2430.toFixed(1)} at 2,430 nm: more than sunlight can give`,
+    stats: [[`${f.extent_km}`, 'km across'], [`${num(f.acres)}`, 'acres burned by October']],
+  }, u, pad, lw);
+  cardSpectra(c, {
+    series: [{ q: [null, f.spec_forest, null], c: COL.leaf, dash: [5, 3.5], w: 1.7 }, { q: [null, f.spec_fire, null], c: COL.flare, w: 2 }],
+    keys: [[COL.leaf, 'Forest within 300 m', 'dashed'], [COL.flare, 'Glowing pixels', '']],
+  }, u, W, H, pad, lw);
+  return cv;
+}
 /* the field card in a film: what the crop map says, what the model called it, and the spectra */
 function filmCard(f, st, i) {
   if (st.kind === 'change') return filmCardChange(f, st, i);
   if (st.kind === 'fire') return filmCardFire(f, st, i);
+  if (st.kind === 'front') return filmCardFront(f, st, i);
   const u = FILM.u, b = FILM.lay.card, W = b.w, H = b.h, pad = 22 * u, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d'), L = S.L, ok = f.vote === f.model_class, lw = W * 0.4;
   c.textBaseline = 'alphabetic';

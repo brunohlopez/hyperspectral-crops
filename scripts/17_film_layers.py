@@ -3,6 +3,7 @@
 python scripts/17_film_layers.py pair --base ang20181005t223055 --other ang20220917t182556
 python scripts/17_film_layers.py burn
 python scripts/17_film_layers.py timelapse
+python scripts/17_film_layers.py fire
 
 The flyover pans across one picture per flight line. A film that compares dates needs every date on
 the same picture, so these steps resample other flights onto it by nearest pixel (spectra are never
@@ -23,6 +24,11 @@ burn       the Santa Barbara front range flown on 29 Jun 2019 and 31 Jul 2020, b
 timelapse  the same patch of farmland near Los Alamos (Santa Barbara County) on every NASA SHIFT date in
            selected_lines_films.txt that covers it: true color, NDVI and leaf water per date on one grid,
            and the patch's mean NDVI and leaf water per date. A film-only line, timelapse_los_alamos.
+fire       one flight over a fire as it burned: the Mosquito Fire on 9 Sep 2022, three days in. True color
+           (mostly smoke), shortwave infrared at 2430, 1650 and 1250 nm (longer than smoke particles, so it
+           passes through), the fire's own glow as an overlay (pixels whose apparent reflectance at 2430 nm
+           tops 0.5 and climbs from 2060 nm), the fire perimeters, and a stop at each fire front with its
+           spectrum. A film-only line, fire_mosquito.
 Film-only lines are listed in flyover/data/film_lines.json, not lines.json: the app's flight list stays
 as it is. Progress in logs/17_film_layers.log.
 """
@@ -919,6 +925,193 @@ def cmd_timelapse(cfg: dict, d_out: Path, lines: list, center: tuple, size_km: t
     log(f"  wrote {d_line} in {(time.time() - t0) / 60:.1f} min")
 
 
+# ----------------------------------------------------------------------------- fire: one flight over a fire as it burned
+FIRE_RAMP = [[0.5, "#b2180e"], [1.0, "#ec4a12"], [1.6, "#fb8a20"], [2.6, "#fec44f"], [4.5, "#ffeda0"], [8.0, "#fffef2"]]
+HOT_2430, HOT_INDEX, MIN_FRONT_HA = 0.5, 0.2, 1.0   # a glowing pixel; a front has at least 1 ha of them
+
+
+def cmd_fire(cfg: dict, d_out: Path, line_id: str, rows: tuple, fire_name: str, line_name: str, title: str,
+             county: str) -> None:
+    import geopandas as gpd
+    import pandas as pd
+    from affine import Affine
+    from rasterio.features import shapes
+    from scipy import ndimage as ndi
+    from shapely.geometry import Polygon, shape
+    from shapely.ops import unary_union
+    t0 = time.time()
+    src = Src(hdr_index(cfg)[line_id])
+    r0, r1 = max(0, int(rows[0])), min(src.H, int(rows[1]))
+    Tt, Ht, Wt = src.T * Affine.translation(0, r0), r1 - r0, src.W
+    local = pd.Timestamp(f"{src.date} {src.time}", tz="UTC").tz_convert("America/Los_Angeles")   # pandas carries the tz data
+    log(f"fire: {src.id} ({src.date}, {local:%H:%M} {local.tzname()}), rows {r0}-{r1} of {src.H}: "
+        f"{Ht * src.px_m / 1000:.1f} km at {src.px_m:.1f} m")
+
+    # the fire perimeters in the picture (CAL FIRE FRAP: the final perimeter, so more than had burned by the flight)
+    fires = gpd.read_file(Path(cfg["paths"]["interim_dir"]) / "fire_perimeters.gpkg").to_crs(src.crs)
+    frame = Polygon([Tt * (0, 0), Tt * (Wt, 0), Tt * (Wt, Ht), Tt * (0, Ht)])
+    fires = fires[fires.intersects(frame)].copy()
+    for col in ("ALARM_DATE", "CONT_DATE"):
+        d = pd.to_datetime(fires[col], errors="coerce")
+        fires[col] = d.dt.tz_convert(None) if getattr(d.dt, "tz", None) is not None else d
+    fires = fires[fires.ALARM_DATE <= pd.Timestamp(src.date)].copy()
+    fires["in_frame"] = fires.geometry.intersection(frame)
+    fires = fires[gpd.GeoSeries(fires["in_frame"], crs=src.crs).area > 1e6].sort_values("ALARM_DATE").reset_index(drop=True)
+    log("  fire perimeters in the picture: " + ", ".join(f"{r.FIRE_NAME} {r.YEAR_} ({r.in_frame.area / 1e6:.0f} km2)"
+                                                       for r in fires.itertuples()))
+    now = fires[(fires.FIRE_NAME.astype(str).str.upper() == fire_name.upper())
+                & (fires.YEAR_.astype(str).str[:4] == src.date[:4])]
+    if not len(now):
+        sys.exit(f"no {fire_name} {src.date[:4]} perimeter in the picture")
+    burning = now.iloc[0]
+    started = pd.Timestamp(burning.ALARM_DATE).normalize()
+
+    # one pass over the line: the views' bands, and spectra of every glowing pixel and of 2% of the rest
+    grid = wavelength_grid(cfg)
+    lib_wl, lib_cols = lib_index(band_columns(grid))
+    from extract import _usable_native_bands
+    Wn = np.nan_to_num(resample_matrix(src.wl, grid, _usable_native_bands(src.cube, cfg)), nan=0.0).T
+    want = dict(r=640, g=550, b=470, s1=2430, s2=1650, s3=1250, c=2060, nir=800, red=670)
+    idx = {k: fv.near(src.wl, w, 10 if w > 1000 else 5) for k, w in want.items()}
+    A = {k: np.full((Ht, Wt), np.nan, np.float32) for k in want}
+    valid = np.zeros((Ht, Wt), bool)
+    rng = np.random.default_rng(3)
+    s_idx, s_G = [], []
+
+    def chunk(fl, S):
+        v = {k: S[:, i].mean(1) for k, i in idx.items()}
+        ok = np.isfinite(v["r"]) & (v["r"] > -1) & np.isfinite(v["s1"]) & (v["s1"] > -1)
+        for k in want:
+            A[k].reshape(-1)[fl] = v[k]
+        valid.reshape(-1)[fl] = ok
+        glow = ok & (v["s1"] > HOT_2430) & (nd(v["s1"], v["c"]) > HOT_INDEX)
+        keep = glow | (ok & (rng.random(len(fl)) < 0.02))
+        if keep.any():
+            s_idx.append(fl[keep])
+            s_G.append((np.nan_to_num(S[keep], nan=0.0) @ Wn)[:, lib_cols].astype(np.float16))
+
+    rs, cs, ok = source_pixels(Tt, src.crs, Ht, Wt, src)
+    log(f"  reading {src.id} ...")
+    gather(src, rs, cs, ok, chunk)
+    del rs, cs, ok
+    hot = valid & (A["s1"] > HOT_2430) & (nd(A["s1"], A["c"]) > HOT_INDEX)
+    px_ha = src.px_m ** 2 / 1e4
+    log(f"  glowing pixels: {int(hot.sum()):,} ({hot.sum() * px_ha:.1f} ha), apparent reflectance at 2430 nm up to "
+        f"{np.nanmax(np.where(hot, A['s1'], np.nan)):.1f}")
+
+    # pictures: true color (smoke), shortwave IR through the smoke, and the glow
+    views_dir = d_out / line_name / "views"
+    calm = valid & ~ndi.binary_dilation(hot, iterations=3)
+    tru = np.dstack([A["r"], A["g"], A["b"]])
+    lo, hi = stretch_limits([tru], [calm], joint=False)
+    save_picture(colour_rgb(tru, valid, lo, hi, 0.8), views_dir / "true.webp")
+    sw = np.dstack([A["s1"], A["s2"], A["s3"]])
+    lo, hi = stretch_limits([sw], [calm], joint=False)
+    save_picture(colour_rgb(sw, valid, lo, hi, 0.9), views_dir / "swir.webp")
+    del tru, sw
+    ov = np.zeros((Ht, Wt, 4), np.uint8)
+    lab8, _ = ndi.label(hot, structure=np.ones((3, 3), bool))
+    size = np.bincount(lab8.ravel())
+    big = np.isin(lab8, np.flatnonzero(size >= 20)[1:] if size[0] >= 20 else np.flatnonzero(size >= 20))
+    rim = ndi.binary_dilation(big, iterations=3) & ~hot & valid          # a soft rim round the fronts, not the lone embers
+    ov[rim] = (255, 122, 26, 110)
+    del lab8, big
+    cols = fv.ramp_colors(np.clip(np.nan_to_num(A["s1"]), 0.5, 8.0), FIRE_RAMP).astype(np.uint8)
+    ov[hot, :3] = cols[hot]
+    ov[hot, 3] = 255
+    save_layer(ov, d_out / line_name / "fire.webp")
+    del ov, cols, rim
+    peak = float(np.nanmax(np.where(hot, A["s1"], np.nan)))
+    d = dict(date=src.date, time_utc=src.time)
+    when = f"{short_date(src.date)}, {local:%H:%M} {local.tzname()}"
+    extra = [
+        dict(id="true_fire", kind="rgb", name="True color", file="views/true.webp", ruler="true",
+             formula=f"R 640 · G 550 · B 470 nm, {when}",
+             note="As your eye would see it from the plane: the smoke hides most of the ground.", **d),
+        dict(id="swir_fire", kind="rgb", name="Shortwave IR", file="views/swir.webp", ruler="swirfire",
+             formula=f"R 2430 · G 1650 · B 1250 nm, {when}",
+             note="Smoke particles are smaller than these wavelengths, so the light passes through them: forest "
+                  "shows blue-green, bare ground pale, and the fire's own glow yellow and white.", **d),
+        dict(id="fire_front", kind="index", overlay=True, name="Active fire", file="fire.webp", base="true_fire",
+             ruler="fire", hyper=True, ramp=FIRE_RAMP, lo=0.5, hi=8.0, unit="",
+             formula="R2430 > 0.5 and (R2430 − R2060) / (R2430 + R2060) > 0.2",
+             note="Flames give off shortwave infrared of their own, so these pixels are brighter at 2,430 nm than "
+                  "sunlit ground gets: apparent reflectance above 0.5, and up to "
+                  f"{peak:.0f}, more than sunlight alone can give. Their light also climbs from 2,060 to 2,430 nm, "
+                  "as a fire's glow does and sunlit ground does not. Coloured by the reflectance at 2,430 nm, "
+                  "over the true color.", **d),
+    ]
+
+    # records: the perimeters (outlines, no stops) and a stop at each fire front
+    recs, stops = [], []
+    for i, r in enumerate(fires.itertuples(), start=1):
+        rings = rings_in_picture(r.in_frame, Tt, Wt, tol=1.5)
+        if rings:
+            recs.append(dict(fidx=i, field_uid=f"{str(r.FIRE_NAME).title()} {r.YEAR_}", kind="fire",
+                             name=f"{str(r.FIRE_NAME).strip().title()} Fire", year=int(str(r.YEAR_)[:4]),
+                             started=pd.Timestamp(r.ALARM_DATE).strftime("%Y-%m-%d"), acres=round(float(r.GIS_ACRES)),
+                             km2_in_view=round(float(r.in_frame.area / 1e6), 1),
+                             burning=bool(r.Index == burning.name), rings=rings))
+    S_idx = np.concatenate(s_idx) if s_idx else np.zeros(0, np.int64)
+    S_G = np.concatenate(s_G) if s_G else np.zeros((0, len(lib_cols)), np.float16)
+    S_hot = hot.ravel()[S_idx]
+    S_r, S_c = np.divmod(S_idx, Wt)
+    ndvi = nd(A["nir"], A["red"])
+    lab, n_lab = ndi.label(ndi.binary_dilation(hot, iterations=12))          # glowing pixels within ~100 m: one front
+    area = ndi.sum(hot, lab, index=np.arange(1, n_lab + 1)) if n_lab else np.zeros(0)
+    fronts = [k + 1 for k in np.argsort(area)[::-1] if area[k] * px_ha >= MIN_FRONT_HA]
+    fidx = len(fires)
+    for k in fronts:
+        reg = lab == k
+        hp = hot & reg
+        hr, hc = np.nonzero(hp)
+        geom = unary_union([shape(g) for g, v in shapes(reg.astype(np.uint8), mask=reg, transform=Tt) if v == 1])
+        rings = rings_in_picture(geom, Tt, Wt, tol=2.0)
+        if not rings:
+            continue
+        # the forest around it: within 300 m, not glowing, still green
+        pad = int(round(300 / src.px_m))
+        a0, a1 = max(0, hr.min() - pad), min(Ht, hr.max() + pad + 1)
+        b0, b1 = max(0, hc.min() - pad), min(Wt, hc.max() + pad + 1)
+        near = np.zeros((Ht, Wt), bool)
+        near[a0:a1, b0:b1] = ndi.binary_dilation(reg[a0:a1, b0:b1], iterations=pad)
+        in_front = reg[S_r, S_c] & S_hot
+        around = near[S_r, S_c] & ~S_hot & (ndvi[S_r, S_c] > 0.3)
+        if around.sum() < 20:
+            around = near[S_r, S_c] & ~S_hot
+        fidx += 1
+        rec = dict(fidx=fidx, field_uid=f"{fire_name.title()} front {len(stops) + 1}", kind="front",
+                   name=f"{fire_name.title()} Fire", year=int(src.date[:4]), started=started.strftime("%Y-%m-%d"),
+                   days_in=int((pd.Timestamp(src.date) - started).days), acres=round(float(burning.GIS_ACRES)),
+                   hot_ha=round(float(hp.sum() * px_ha), 1), peak_2430=round(float(A["s1"][hp].max()), 1),
+                   extent_km=round(float(max(np.ptp(hr), np.ptp(hc)) + 1) * src.px_m / 1000, 1),
+                   date=src.date, time_utc=src.time, time_local=f"{local:%H:%M}", tz=local.tzname(), rings=rings,
+                   spec_fire=median_spec(S_G[in_front]), spec_forest=median_spec(S_G[around]))
+        recs.append(rec)
+        stops.append(dict(fidx=fidx, kind="front", view="fire_front", x=round(float(hr.mean()), 1),
+                          y=round(float(Wt - hc.mean()), 1)))
+        log(f"  front {len(stops)}: {rec['hot_ha']} ha glowing, {rec['extent_km']} km across, apparent reflectance "
+            f"at 2430 nm up to {rec['peak_2430']}, picture x {stops[-1]['x']:.0f}")
+    stops.sort(key=lambda s: s["x"])
+    d_line = d_out / line_name
+    dump(d_line / "fields.json", recs, separators=(",", ":"))
+    dump(d_line / "stops.json", stops, indent=1)
+    view = dict(line=line_name, date=src.date, time_utc=src.time, rows=Ht, cols=Wt,
+                picture=dict(w=Ht, h=Wt, rotation="rows run left to right, as in 13"),
+                county=county, title=title, views={"true": "views/true.webp"}, extra_views=extra,
+                flights=[dict(line=src.id, date=src.date, time_utc=src.time, px_m=round(src.px_m, 2))],
+                fire=dict(name=f"{fire_name.title()} Fire", started=started.strftime("%Y-%m-%d"),
+                          acres=round(float(burning.GIS_ACRES)), glowing_ha=round(float(hot.sum() * px_ha), 1),
+                          peak_2430=round(peak, 1), time_local=f"{local:%H:%M}", tz=local.tzname()),
+                **geometry(Tt, src.crs, Ht, Wt))
+    dump(d_line / "view.json", view, indent=1)
+    write_film_line(d_out, dict(line_id=line_name, date=src.date, width=int(Ht), height=int(Wt),
+                                px_m=round(src.px_m, 2), n_fields=len(stops), fields_correct=None, pixels_agree=None,
+                                n_pixels=int(valid.sum()), crops=[], model="", count_label="Fire fronts",
+                                film_only=True, flights=[src.id]))
+    log(f"  wrote {d_line} in {(time.time() - t0) / 60:.1f} min")
+
+
 def main() -> None:
     global LOG
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -938,7 +1131,14 @@ def main() -> None:
     t.add_argument("--size-km", type=float, nargs=2, default=[4.6, 2.6], help="along and across the flights")
     t.add_argument("--px", type=float, default=5.0)
     t.add_argument("--name", default="timelapse_los_alamos")
-    for q in (p, b, t):
+    f = sub.add_parser("fire", help="one flight over a fire as it burned")
+    f.add_argument("--line", default="ang20220909t220258")
+    f.add_argument("--rows", type=int, nargs=2, default=[800, 7500], help="rows of the line the picture spans")
+    f.add_argument("--fire", default="Mosquito", help="the burning fire's name in the CAL FIRE perimeters")
+    f.add_argument("--title", default="Placer and El Dorado counties, California")
+    f.add_argument("--county", default="Placer")
+    f.add_argument("--name", default="fire_mosquito")
+    for q in (p, b, t, f):
         q.add_argument("--out", default=str(ROOT / "flyover" / "data"), help="the flyover's data folder")
     args = ap.parse_args()
     cfg = load_config()
@@ -951,6 +1151,8 @@ def main() -> None:
         cmd_pair(cfg, args.base, args.other, d_out, args.no_cnn)
     elif args.cmd == "burn":
         cmd_burn(cfg, d_out, args.after, args.before, tuple(args.lon), args.name)
+    elif args.cmd == "fire":
+        cmd_fire(cfg, d_out, args.line, tuple(args.rows), args.fire, args.name, args.title, args.county)
     else:
         lines = args.lines
         if not lines:

@@ -741,6 +741,44 @@
         "clear": true
       },
       "problemMatcher": []
+    },
+    {
+      "label": "40. Download the Mosquito Fire lines for film 5 (9 Sep 2022, while burning; ~20 GB)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\films_download_mosquito.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "41. Film layers: the Mosquito Fire as it burned (a few minutes)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\film_fire.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
     }
   ]
 }
