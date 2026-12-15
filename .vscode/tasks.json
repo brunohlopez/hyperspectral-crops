@@ -798,6 +798,25 @@
         "clear": true
       },
       "problemMatcher": []
+    },
+    {
+      "label": "43. Download JPL's methane benchmark scene: dairy lagoons near Corcoran (a few GB)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\benchmark_download.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
     }
   ]
 }

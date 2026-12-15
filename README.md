@@ -243,7 +243,7 @@ percentage point of each other in visible light, but up to 5.3 points apart in t
 
 ## Methane check
 
-![Six things the methane filter flagged, each a surface rather than a plume](docs/methane_check.png)
+![Six things that fooled the methane filter, each a surface rather than a plume](docs/methane_check.png)
 
 `scripts/18_methane.py` (task 42) asks the downloaded lines whether they show methane plumes, with no new
 imagery. It is a cluster-tuned matched filter. Each line's pixels are sorted into 8 surface classes by the
@@ -260,6 +260,15 @@ something built (pond liners, farm roofs and shelters, solar panels, roads, a ya
 strongest spot on the 2022 Santa Barbara flights covers two fields near Santa Ynez and recurs on 12 of the
 15 flights there, so it is the ground too. Reflectance stands in for radiance and there is no wind data, so
 weak plumes could be missed: the candidates are a list to check by eye, not detections.
+
+To check the filter on a plume that is really there, `scripts/20_benchmark_download.py` (task 43) fetches
+a scene from JPL's AVIRIS-NG methane benchmark (avirisng.jpl.nasa.gov): covered dairy waste lagoons near
+Corcoran, 16 June 2017, with JPL's own methane map, made with mag1c from radiance, on the same grid. On that
+flight the filter's strongest candidate lies 52 m from the centre of JPL's plume, the two maps correlate at
+0.58 pixel by pixel across the 1 km around it, and the filter reads the plume a little weaker (1,168 against
+1,488 ppm·m on average over it), as reflectance stands in for radiance.
+
+![The filter beside JPL's published map over a real plume near Corcoran](docs/methane_plume.png)
 
 ## Caveats
 
