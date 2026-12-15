@@ -229,6 +229,38 @@ counts as glowing when its apparent reflectance at 2430 nm tops 0.5 and climbs f
 shortwave infrared of their own, so a reflectance product reads up to 11.8 there. Film-only lines are listed
 in `flyover/data/film_lines.json` and stay out of git like the other flight lines.
 
+## Crop fingerprints
+
+![Six crops' spectra against their average: almonds, walnuts, pistachios, cherries, grapes, cotton](docs/crop_fingerprints.png)
+
+`scripts/19_crop_fingerprints.py` draws each crop's spectrum against the average of six (1080×1350, for a
+post or a slide). Each field counts once: the median of its green pixels (NDVI above 0.3) in each flight line
+where it has at least 20, then the median across lines, then each crop's median across its fields.
+Almonds, walnuts and cherries come first. The other three are picked one at a time: among single crops with
+30 or more fields, the one farthest (RMS difference) from every crop already chosen. On the 2018 lines
+(2,330 fields) that adds cotton, grapes and pistachios. Almonds, walnuts and cherries reflect within 1
+percentage point of each other in visible light, but up to 5.3 points apart in the near infrared.
+
+## Methane check
+
+![Six things the methane filter flagged, each a surface rather than a plume](docs/methane_check.png)
+
+`scripts/18_methane.py` (task 42) asks the downloaded lines whether they show methane plumes, with no new
+imagery. It is a cluster-tuned matched filter. Each line's pixels are sorted into 8 surface classes by the
+shape of their 2,122–2,488 nm spectrum, and each class gets its own background mean and covariance. The
+target is methane's unit absorption, from mag1c's lookup table (Foote et al. 2020, BSD-3, in
+`data/methane/`) convolved with the line's bands. Water and dark ground are masked, the result is
+destriped in 128-row blocks and smoothed, and clusters above 500 ppm·m and 4 times their class's noise
+become candidates. Thin shapes, shapes hugging water and other materials are dropped (a residual test: a
+plume only adds methane's signature to the ground, a solar panel differs from it in many other ways).
+
+On 41 lines it lists 4,723 candidates in `data/interim/methane_candidates.csv`. None of the 24 strongest
+on the 2018 farm lines looked like a plume when checked against true color: each followed the outline of
+something built (pond liners, farm roofs and shelters, solar panels, roads, a yard of vehicles). The
+strongest spot on the 2022 Santa Barbara flights covers two fields near Santa Ynez and recurs on 12 of the
+15 flights there, so it is the ground too. Reflectance stands in for radiance and there is no wind data, so
+weak plumes could be missed: the candidates are a list to check by eye, not detections.
+
 ## Caveats
 
 * Flight dates are mostly late summer to fall. Harvested annuals (wheat in

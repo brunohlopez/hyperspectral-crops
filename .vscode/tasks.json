@@ -779,6 +779,25 @@
         "clear": true
       },
       "problemMatcher": []
+    },
+    {
+      "label": "42. Methane check: matched filter on every downloaded line (30-60 min)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "scripts\\win\\methane.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true
+      },
+      "problemMatcher": []
     }
   ]
 }
