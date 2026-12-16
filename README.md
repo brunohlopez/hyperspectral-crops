@@ -17,6 +17,9 @@ data/processed/pixels.parquet   final table: one row per pixel, one column per w
 figures/                        plots
 ```
 
+**Read the short paper:** [Naming California crops from a NASA spectrometer](docs/white-paper.pdf) (4 pages: methods,
+results, and what broke on newer flights).
+
 ## Setup (Windows, conda)
 
 ```bash
@@ -160,6 +163,16 @@ Still weak: the 2.6 m line (26.9% at best; smoothing its spectra only lowered
 the score, so noise alone does not explain it), bare fields (20.7% of fields
 with NDVI below 0.25 are right, against 62.5% of green ones), avocados, and
 plums, prunes and apricots.
+
+### Why 2022 is harder: a different processing version
+
+`21_processing_check.py` compares six perennial crops, green pixels only, between flight lines. The 2018 files
+(`corr`) are smoothed and the 2022 files (`rfl`) are not, and their headers list different calibration files. The
+overall shape of the 2022 spectra is ordinary (at most 2.1 standard deviations from 2018), but their band-to-band
+slope is off by up to 26 standard deviations at 1,972.5 nm, where no 2018 line passes 5.8 at any band. The two 2022
+lines share nearly the same pattern (correlation 0.94), which points to the files rather than the crops. How much of
+the drop it explains can't be separated from the change of year, place, crop mix and pixel size. Results are in
+`figures/qa/processing_check.csv` and `processing_check_slope.csv`.
 
 ## Inside the fields (scripts 11–13) and the flyover
 
