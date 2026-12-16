@@ -17,8 +17,8 @@ data/processed/pixels.parquet   final table: one row per pixel, one column per w
 figures/                        plots
 ```
 
-**Read the short paper:** [Naming California crops from a NASA spectrometer](docs/white-paper.pdf) (4 pages: methods,
-results, and what broke on newer flights).
+**Read the paper:** [Generalization of crop classification from AVIRIS-NG imaging spectroscopy in California across
+fields, areas and product versions](docs/white-paper.pdf) (9 pages, not peer reviewed).
 
 ## Setup (Windows, conda)
 
@@ -159,6 +159,11 @@ and 4.5 on unseen areas and gains 25 on that line, so it is the model behind
 the maps, the per-pixel analysis and the flyover (`cnn_tag: robust` in
 `config.yaml`; `cnn_tag: ""` brings back the standard model).
 
+Two more 2022 lines had no part in designing the robust CNN, so they are the fairer test of it. Both were flown on
+17 September 2022 over ground that 2018 flights had covered, in San Joaquin and Sacramento Counties. On their 127
+fields the standard CNN is right 46.5% of the time and the robust CNN 55.1% (95% interval of the gain: 0 to 20
+points). Every field is in `figures/new_year/later_lines.csv`.
+
 Still weak: the 2.6 m line (26.9% at best; smoothing its spectra only lowered
 the score, so noise alone does not explain it), bare fields (20.7% of fields
 with NDVI below 0.25 are right, against 62.5% of green ones), avocados, and
@@ -169,7 +174,7 @@ plums, prunes and apricots.
 `21_processing_check.py` compares six perennial crops, green pixels only, between flight lines. The 2018 files
 (`corr`) are smoothed and the 2022 files (`rfl`) are not, and their headers list different calibration files. The
 overall shape of the 2022 spectra is ordinary (at most 2.1 standard deviations from 2018), but their band-to-band
-slope is off by up to 26 standard deviations at 1,972.5 nm, where no 2018 line passes 5.8 at any band. The two 2022
+slope is off by up to 27 standard deviations at 1,972.5 nm, where no 2018 line passes 5.8 at any band. The two 2022
 lines share nearly the same pattern (correlation 0.94), which points to the files rather than the crops. How much of
 the drop it explains can't be separated from the change of year, place, crop mix and pixel size. Results are in
 `figures/qa/processing_check.csv` and `processing_check_slope.csv`.
@@ -252,7 +257,8 @@ where it has at least 20, then the median across lines, then each crop's median 
 Almonds, walnuts and cherries come first. The other three are picked one at a time: among single crops with
 30 or more fields, the one farthest (RMS difference) from every crop already chosen. On the 2018 lines
 (2,330 fields) that adds cotton, grapes and pistachios. Almonds, walnuts and cherries reflect within 1
-percentage point of each other in visible light, but up to 5.3 points apart in the near infrared.
+percentage point of each other in visible light, but up to 4.1 points apart in the near infrared at the bands
+the models use. (The 5.3 in the picture is at 1,135 nm, where leftover water vapor affects the spectra.)
 
 ## Methane check
 
