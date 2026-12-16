@@ -1,5 +1,18 @@
 # Hyperspectral crop spectra: AVIRIS-NG × California i15 crop maps
 
+## The paper
+
+**[Generalization of crop classification from AVIRIS-NG imaging spectroscopy in California across fields, areas and product versions](docs/white-paper.pdf)**
+Bruno Lopez, December 2026. 9 pages, not peer reviewed.
+
+On fields it had never seen, a 1D-CNN named 26 crops with 87.7% accuracy, against 74.1% for a random forest on raw
+reflectance. In new areas it got 64.3%, and on two 2022 flights that NASA processed differently, 48.4% and 9.3%. The
+paper shows what changed in the files and how far retraining helps.
+
+[![Three pages of the paper: the abstract, a crop map of one flight line, and the same fields in 2018 and 2022](docs/paper_preview.jpg)](docs/white-paper.pdf)
+
+## The project
+
 ![AVIRIS Flyover over Tulare County: the flight has stopped over an alfalfa field that the robust 1D-CNN calls corn, sorghum, sudan](docs/flyover.jpg)
 
 *AVIRIS Flyover (`flyover/`): a 3 m flight along a NASA AVIRIS-NG line over Tulare County, stopped at an alfalfa field the model calls corn.*
@@ -16,9 +29,6 @@ data/interim/pixels/<line>.parquet   one table per flight line
 data/processed/pixels.parquet   final table: one row per pixel, one column per wavelength
 figures/                        plots
 ```
-
-**Read the paper:** [Generalization of crop classification from AVIRIS-NG imaging spectroscopy in California across
-fields, areas and product versions](docs/white-paper.pdf) (9 pages, not peer reviewed).
 
 ## Setup (Windows, conda)
 
@@ -221,7 +231,7 @@ the drop it explains can't be separated from the change of year, place, crop mix
   shortwave IR, agriculture, NDVI, NDRE) and views only narrow bands can make
   (red-edge position, leaf water at 1,240 nm, PRI, crop residue at 2,100 nm,
   clay at 2,200 nm, spectral-shape PCA), with `views.json` holding each view's
-  formula, colour ramp and note.
+  formula, color ramp and note.
 
 ## Films
 
@@ -256,9 +266,9 @@ post or a slide). Each field counts once: the median of its green pixels (NDVI a
 where it has at least 20, then the median across lines, then each crop's median across its fields.
 Almonds, walnuts and cherries come first. The other three are picked one at a time: among single crops with
 30 or more fields, the one farthest (RMS difference) from every crop already chosen. On the 2018 lines
-(2,330 fields) that adds cotton, grapes and pistachios. Almonds, walnuts and cherries reflect within 1
-percentage point of each other in visible light, but up to 4.1 points apart in the near infrared at the bands
-the models use. (The 5.3 in the picture is at 1,135 nm, where leftover water vapor affects the spectra.)
+(2,323 fields) that adds cotton, grapes and pistachios. Almonds, walnuts and cherries reflect within 1
+percentage point of each other in visible light, but up to 4.1 points apart in the near infrared, at
+the bands both networks use (narrow ranges where water vapor or oxygen disturbs the spectra are left out).
 
 ## Methane check
 

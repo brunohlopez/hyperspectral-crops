@@ -8,9 +8,14 @@ flyover's colors):
 * Rows: each crop's median spectrum against that average, in percent, above in gold and below in blue.
 
 Each field counts once: the median of its green pixels (NDVI above 0.3) in each flight line where it has at
-least 20, then the median across lines, then each crop's median across its fields. The extra crops are
-picked, unless named, by farthest-point sampling: among single crops with at least 30 fields, the one whose
-median spectrum lies farthest (RMS difference) from every crop already chosen, until there are enough.
+least 20, then the median across lines, then each crop's median across its fields. Flight lines listed under
+exclude_lines in config.yaml, and the test flights of holdout_years, are left out. The extra crops are picked,
+unless named, by farthest-point sampling: among single crops with at least 30 fields, the one whose median
+spectrum lies farthest (RMS difference) from every crop already chosen, until there are enough.
+
+The sentence on almonds, walnuts and cherries uses the bands that both networks use: it leaves out 750-770,
+925-975, 1105-1160 and 1260-1280 nm, where oxygen or leftover water vapor in the air disturbs the spectra
+(shaded, like the bands removed outright).
 
 python scripts/19_crop_fingerprints.py                             # almonds, walnuts, cherries + 3 picked
 python scripts/19_crop_fingerprints.py --crops almonds walnuts grapes --extra 0
@@ -32,23 +37,22 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
 
-from config import ROOT, load_config  # noqa: E402
+from config import ROOT, line_files, load_config  # noqa: E402
 
 NDVI_MIN = 0.3          # green pixels only
 MIN_PX = 20             # green pixels for a field to count in a line
 MIN_FIELDS = 30         # fields for a crop to be picked
+LEFT_OUT = ((750, 770), (925, 975), (1105, 1160), (1260, 1280))   # nm, oxygen or leftover water vapor: not used by both networks
 MIXED = ("flowers_nursery", "pasture_grass")   # classes that hold many crops; "other_*" too
 SPACE, STAR, NEBULA, DUST = "#050817", "#f3f6ff", "#a8b2d6", "#6f7aa3"
 ABOVE, BELOW = "#d28e05", "#4c9dff"      # checked for color-vision deficiency on the dark background
 BASE, ANN, TICK = 28, 23, 19             # pt at 100 dpi: titles and names, notes, ticks
+NUMBERS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
 
-def field_spectra(pixels_dir: Path) -> tuple[pd.DataFrame, list[str]]:
-    """One median spectrum per field and crop, from every pixel table."""
+def field_spectra(files: list[Path]) -> tuple[pd.DataFrame, list[str]]:
+    """One median spectrum per field and crop, from the pixel tables given."""
     import pyarrow.parquet as pq
-    files = sorted(pixels_dir.glob("*.parquet"))
-    if not files:
-        raise SystemExit(f"no pixel tables in {pixels_dir}")
     wl_cols = [c for c in pq.ParquetFile(files[0]).schema_arrow.names if c.startswith("wl_")]
     parts = []
     for f in files:                                    # green pixels only, filtered as they are read
@@ -110,8 +114,10 @@ def draw(fields: pd.DataFrame, wl_cols: list[str], crops: list[str], dates: tupl
     avg, lo, hi = med.mean(0).values, med.min(0).values, med.max(0).values
     rel = (med.values / avg - 1) * 100
     lim = max(70.0, float(np.ceil(np.abs(rel).max() / 10) * 10))
-    segs = np.split(np.arange(len(wl)), np.flatnonzero(np.diff(wl) > 5) + 1)    # breaks where water vapour absorbs
-    gaps = [(wl[s[-1]], wl[t[0]]) for s, t in zip(segs[:-1], segs[1:])]
+    segs = np.split(np.arange(len(wl)), np.flatnonzero(np.diff(wl) > 5) + 1)    # breaks where water vapor absorbs
+    gaps = [(wl[s[-1]], wl[t[0]]) for s, t in zip(segs[:-1], segs[1:])] + list(LEFT_OUT)
+    used = np.all([(wl < a) | (wl > b) for a, b in LEFT_OUT], axis=0)
+    count = NUMBERS[len(crops)] if len(crops) < len(NUMBERS) else str(len(crops))
 
     def shade(ax) -> None:
         for a, b in gaps:
@@ -123,14 +129,15 @@ def draw(fields: pd.DataFrame, wl_cols: list[str], crops: list[str], dates: tupl
     fig = plt.figure(figsize=(10.8, 13.5), dpi=100)
     left, right = 0.235, 0.915
     fig.text(0.05, 0.968, "Every crop has its own spectral fingerprint", fontsize=BASE, va="top")
-    trio = [c for c in ("almonds", "walnuts", "cherries") if c in crops]
+    trio, note = [c for c in ("almonds", "walnuts", "cherries") if c in crops], ""
     if len(trio) == 3:
         t = med.loc[trio].values
         vis = np.ptp(t[:, (wl >= 400) & (wl <= 700)], axis=0).max()
-        nir = np.ptp(t[:, (wl >= 750) & (wl <= 1300)], axis=0).max()
+        nir = np.ptp(t[:, (wl >= 750) & (wl <= 1300) & used], axis=0).max()
         sub = (f"Almonds, walnuts and cherries reflect within {np.ceil(vis):.0f} percentage point"
                f"{'s' if np.ceil(vis) > 1 else ''} of each other in visible light, but up to {nir:.1f} points "
                "apart in the near infrared.")
+        note = f" (not used for the {nir:.1f} points)"
         fig.text(0.05, 0.928, textwrap.fill(sub, 72), fontsize=ANN, color=NEBULA, va="top", linespacing=1.3)
 
     ax0 = fig.add_axes([left, 0.66, right - left, 0.155])
@@ -142,14 +149,14 @@ def draw(fields: pd.DataFrame, wl_cols: list[str], crops: list[str], dates: tupl
     ax0.set_yticks([0, 20, 40, 60])
     ax0.set_ylabel("Reflectance (%)")
     ax0.tick_params(axis="x", labelbottom=False)
-    ax0.legend(handles=[Line2D([], [], color=STAR, lw=2.6, label=f"{len(crops)}-crop average"),
+    ax0.legend(handles=[Line2D([], [], color=STAR, lw=2.6, label=f"{count.capitalize()}-crop average"),
                         Patch(facecolor=NEBULA, alpha=0.24, label="Their range")],
                loc="upper right", fontsize=ANN, frameon=False, handlelength=1.4, labelcolor=STAR)
     tr = blended_transform_factory(ax0.transData, ax0.transAxes)
     for x, label in ((540, "Visible"), (1000, "Near infrared"), (1880, "Shortwave infrared")):
         ax0.text(x, 1.04, label, transform=tr, ha="center", va="bottom", fontsize=ANN, color=NEBULA)
 
-    fig.text(0.05, 0.615, f"Each crop vs the {len(crops)}-crop average", fontsize=BASE, va="top")
+    fig.text(0.05, 0.615, f"Each crop vs the {count}-crop average", fontsize=BASE, va="top")
     fig.legend(handles=[Patch(facecolor=ABOVE, label="Above"), Patch(facecolor=BELOW, label="Below")],
                loc="upper right", bbox_to_anchor=(right + 0.01, 0.622), ncol=2, fontsize=ANN, frameon=False,
                handlelength=1.0, columnspacing=1.0, labelcolor=STAR)
@@ -180,8 +187,8 @@ def draw(fields: pd.DataFrame, wl_cols: list[str], crops: list[str], dates: tupl
             ax.set_yticks([-50, 50])
             ax.set_yticklabels(["−50%", "+50%"])
     foot = (f"Median spectrum of each field's green pixels (NDVI above {NDVI_MIN}), then the median across "
-            f"fields. {n_lines} AVIRIS-NG flight lines over California farms, {dates[0]} to {dates[1]}; crop "
-            "labels from the DWR / Land IQ crop map. Grey: water vapour in the air absorbs.")
+            f"fields. {n_lines} AVIRIS-NG flight lines, {dates[0]} to {dates[1]}; crop labels from the DWR / Land IQ "
+            f"map. Gray: water vapor or oxygen absorbs{note}.")
     fig.text(0.05, 0.083, textwrap.fill(foot, 86), fontsize=TICK, color=DUST, va="top", linespacing=1.35)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=100)
@@ -196,11 +203,14 @@ def main() -> None:
     args = ap.parse_args()
     cfg = load_config()
     pixels_dir = Path(cfg["paths"]["processed_dir"]) / "pixels"
-    fields, wl_cols = field_spectra(pixels_dir)
+    files = line_files(pixels_dir, cfg)
+    if not files:
+        raise SystemExit(f"no pixel tables in {pixels_dir}")
+    fields, wl_cols = field_spectra(files)
     crops = pick(fields, wl_cols, args.crops, args.extra)
     import pyarrow.parquet as pq
     lines = pd.concat([pq.read_table(f, columns=["line_id", "flight_date"]).to_pandas().drop_duplicates()
-                       for f in sorted(pixels_dir.glob("*.parquet"))])
+                       for f in files])
     d0, d1 = pd.to_datetime(lines["flight_date"].min()), pd.to_datetime(lines["flight_date"].max())
     dates = (f"{d0.day} {d0:%b}" + ("" if d0.year == d1.year else f" {d0.year}"), f"{d1.day} {d1:%b %Y}")
     out_png = (Path(args.out) if args.out else Path(cfg["paths"]["figures_dir"])) / "crop_fingerprints.png"
